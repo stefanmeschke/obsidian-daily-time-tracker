@@ -14,6 +14,8 @@
 - Generate ids without Node APIs.
 - Implement the panel as an `ItemView` in `src/ui/`, reusing an existing leaf of its view type before creating one.
 - `minAppVersion` is 1.16.2, so APIs up to that version are allowed.
+- Build the settings tab with the declarative settings API (`getSettingDefinitions()`), using its list for adding and deleting. `display()` is deprecated since Obsidian 1.13.
+- Add and rename through a dialog, so a name is validated and saved only on submit. An inline text control would save every keystroke, and an abandoned rename would not keep the previous name.
 - Do not detach the panel's leaves in `onunload`, per the Obsidian plugin guidelines.
 
 ## Risks / Trade-offs
