@@ -1,6 +1,11 @@
 # Daily Time Tracker
 
-An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. It has no features yet.
+An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. It needs Obsidian 1.16.2 or later, and time tracking itself is not available yet.
+
+## Features
+
+- **Activities:** add, rename and remove the activities to book time on in **Settings → Daily Time Tracker**.
+- **Panel:** select the clock icon in the ribbon, or run the **Daily Time Tracker: Open panel** command, to open the panel in the right sidebar. It only shows a placeholder for now.
 
 ## Development
 
