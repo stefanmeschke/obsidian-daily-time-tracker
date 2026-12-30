@@ -45,6 +45,13 @@ jobs:
             - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             # Obsidian needs a display, Xvfb provides a virtual one
             - run: xvfb-run --auto-servernum mise run test
+            # screenshots, DOM, console and plugin state of failed tests
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: failure()
+              with:
+                  name: test-failures-${{ github.run_attempt }}
+                  path: dist/integration-test-failures
+                  if-no-files-found: ignore
             - run: mise run release:check
             - run: mise run spec:validate
               # also report on the specs when an earlier check fails

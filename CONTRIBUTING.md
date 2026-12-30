@@ -101,6 +101,12 @@ The integration tests run against `minAppVersion` from `manifest.json` only, nei
 
 The tests use an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched.
 
+### When a test fails
+
+`dist/integration-test-failures/` holds a screenshot, the DOM, console messages, errors, notices and the plugin's state of each failed test. CI uploads it as the `test-failures-<attempt>` artifact of the run: `gh run download <run-id>`.
+
+Obsidian writes its list of enabled plugins up to a second late. Restart the app with `restartApp()` from `tests/plugin.ts`, which saves the list first.
+
 A callback passed to `evalInObsidian` runs inside Obsidian: it must be self-contained, and its input and result must be JSON-serializable. End-to-end tests drive the UI with the package's input helpers.
 
 ```bash

@@ -18,6 +18,12 @@ export default defineConfig({
 					name: 'integration',
 					include: ['tests/**/*.integration.test.ts'],
 					globalSetup: ['tests/global-setup.ts'],
+					// the harness setup writes a screenshot, DOM and console
+					// of a failed test to dist/integration-test-failures
+					setupFiles: [
+						'obsidian-integration-testing/vitest-setup',
+						'tests/failure-report.ts',
+					],
 					environmentOptions: {
 						obsidianTransport: {
 							type: 'obsidian-cdp',

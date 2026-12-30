@@ -1,13 +1,12 @@
 import { evalInObsidian } from 'obsidian-integration-testing';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import {
 	addActivity,
 	dialogError,
-	type InternalApp,
 	listedNames,
 	openSettings,
-	pluginId,
 	resetPlugin,
+	restartApp,
 	select,
 	submitName,
 	vaultPath,
@@ -112,47 +111,7 @@ describe('persist activities', () => {
 	test('still lists an activity after Obsidian restarts', { timeout: 30_000 }, async () => {
 		await given('Support');
 
-		// reload the whole app window, not only the plugin
-		await evalInObsidian({
-			callback: ({ app }) => {
-				(window as { beforeRestart?: boolean }).beforeRestart = true;
-				// late enough for this call to return before the window reloads
-				window.setTimeout(
-					() =>
-						(
-							app as unknown as InternalApp
-						).commands.executeCommandById('app:reload'),
-					500,
-				);
-			},
-			vaultPath: vaultPath(),
-		});
-		// evaluating fails while the window reloads, so retry until it is back
-		await vi.waitFor(
-			async () =>
-				// the state of the app shows up in the failure message
-				expect(
-					await evalInObsidian({
-						input: { pluginId },
-						callback: ({ app, pluginId }) => {
-							const { plugins } = app as unknown as {
-								plugins: { plugins: object };
-							};
-							return {
-								restarted: !('beforeRestart' in window),
-								layoutReady: app.workspace.layoutReady,
-								pluginLoaded: pluginId in plugins.plugins,
-							};
-						},
-						vaultPath: vaultPath(),
-					}),
-				).toEqual({
-					restarted: true,
-					layoutReady: true,
-					pluginLoaded: true,
-				}),
-			{ timeout: 20_000, interval: 200 },
-		);
+		await restartApp();
 		await openSettings();
 
 		await expect.poll(listedNames).toEqual(['Support']);
