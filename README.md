@@ -71,7 +71,7 @@ If you do not use GitHub Actions, you can release by hand instead:
 - [ESLint](https://eslint.org/) is a tool that analyzes your code to quickly find problems. You can run ESLint against your plugin to find common bugs and ways to improve your code.
 - This project already has eslint preconfigured, you can invoke a check by running`npm run lint`
 - Together with a custom eslint [plugin](https://github.com/obsidianmd/eslint-plugin) for Obsidan specific code guidelines.
-- A GitHub action is preconfigured to automatically lint every commit on all branches.
+- A GitHub Action builds and lints every pull request and every push to `main`.
 
 ## Document your code with TSDoc
 
