@@ -6,12 +6,21 @@ Coding and release conventions are described in [AGENTS.md](AGENTS.md).
 
 ## Setup
 
-You need Node.js 22.20.0 or later.
+[mise](https://mise.jdx.dev/) installs Node.js, npm, and the OpenSpec CLI in the versions defined in [`mise.toml`](mise.toml). [Install mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell, then run the following in the repository root:
 
 ```bash
-npm install
-npm install -g @fission-ai/openspec@latest
+mise trust
+mise install   # tools
+mise deps      # npm dependencies
 ```
+
+`mise run` and `mise exec` also install the dependencies automatically when `package.json` or `package-lock.json` changed. `mise deps` is experimental, which `mise.toml` enables for this repository.
+
+Start your AI coding agent from a shell with mise activated, so that it finds `openspec`.
+
+Without mise, install Node.js 24, run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`.
+
+When you change the OpenSpec version in `mise.toml`, run `openspec update` and commit the regenerated skills.
 
 The OpenSpec skills for AI coding agents are committed in `.agents/skills/`. You do not need to run `openspec init`.
 
