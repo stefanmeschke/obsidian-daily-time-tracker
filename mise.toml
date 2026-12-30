@@ -1,0 +1,11 @@
+[tools]
+node = "24"
+npm = "11"
+"npm:@fission-ai/openspec" = "2.5.0"
+
+[settings]
+experimental = true # required for `mise deps`
+
+[deps.npm]
+auto = true # also install before `mise run` and `mise exec`
+run = "npm ci" # install exactly what the lockfile says, never change it
