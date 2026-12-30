@@ -61,4 +61,4 @@ npm run build
 npm run lint
 ```
 
-CI runs both on every pull request and on every push to `main`. A branch without a pull request is not checked.
+CI runs both, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.
