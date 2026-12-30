@@ -1,12 +1,14 @@
 ## Why
 
-The plugin still contains the Obsidian sample code. This first iteration replaces it with the two surfaces later time tracking builds on: a place to manage the activities time is booked on, and a panel where tracking will happen.
+This first feature iteration adds the two surfaces later time tracking builds on: a place to manage the activities time is booked on, and a panel where tracking will happen.
 
 ## What Changes
 
 - Add a settings tab to add, rename and remove activities. An activity has only a name.
 - Add a side panel, opened by a command or a ribbon icon, that shows a placeholder.
-- Remove the sample ribbon icon, status bar item, commands, modal, click handler, interval and setting.
+- Cover every spec scenario with an automated test.
+
+Depends on `modernize-toolchain` and `add-test-setup`.
 
 Not part of this change: booking time, reading or writing daily notes, and using the Daily notes core plugin configuration.
 

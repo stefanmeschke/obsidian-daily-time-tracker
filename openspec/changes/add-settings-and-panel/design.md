@@ -1,6 +1,6 @@
 ## Context
 
-The source is the Obsidian sample plugin. The plugin must run on desktop and mobile.
+`modernize-toolchain` leaves an empty plugin and `add-test-setup` provides the test harness. The plugin must run on desktop and mobile.
 
 ## Goals / Non-Goals
 
@@ -18,7 +18,7 @@ The source is the Obsidian sample plugin. The plugin must run on desktop and mob
 
 ## Risks / Trade-offs
 
-- There is no test runner, so scenarios are checked manually in Obsidian.
+- Name validation is pure logic and gets unit tests. Settings, persistence and panel scenarios get integration or end-to-end tests.
 
 ## Open Questions
 
