@@ -7,14 +7,18 @@ context: |
   Project: Daily Time Tracker, an Obsidian community plugin that tracks work
   time in the daily note. The plugin has no features yet.
   Tech stack: TypeScript, Obsidian API, Vite, Oxlint, npm.
-  Checks: npm run build (type check and bundle), npm run lint. No test runner.
+  Checks: npm run build (type check and bundle), npm run lint, npm test (Vitest,
+  unit and real-Obsidian integration tests).
   Platforms: desktop and mobile (isDesktopOnly is false), so avoid Node and
   Electron APIs.
   Conventions: follow AGENTS.md. Keep src/main.ts limited to the plugin
   lifecycle and put feature logic in separate modules.
 
 rules:
+  specs:
+    - Every scenario about plugin behavior gets an automated test, so write it to be testable.
   design:
     - Read the ADRs in force in docs/ADRs/ and the design.md of open changes first.
   tasks:
+    - Every spec scenario about plugin behavior has an automated test. Unit tests are only for algorithms and business logic. Tooling and CI scenarios are verified by the build and CI.
     - The last task records the significant decisions actually made as ADRs in docs/ADRs/, if there are any.

@@ -64,11 +64,33 @@ These checks do not run, so violations may only surface in Obsidian's plugin rev
 - Rules that need type information: `obsidianmd/no-await-chainable`, `no-misused-promises`, `no-plugin-as-component`, `no-unsupported-api`, `no-view-references-in-plugin`, `prefer-create-el`, `prefer-file-manager-trash-file` and `prefer-instanceof`.
 - The other rules of the plugin's ESLint `recommended` config, such as the type-checked `typescript-eslint`, `no-unsanitized`, `@microsoft/sdl`, restricted globals and imports, and the `package.json` dependency check.
 
+## Tests
+
+`npm test` builds the plugin and runs [Vitest](https://vitest.dev/):
+
+| Files | Content |
+| --- | --- |
+| `*.test.ts` | Unit tests, only for algorithms and business logic. The modules they test must not import `obsidian` at runtime. |
+| `tests/*.integration.test.ts` | Integration and end-to-end tests in a real Obsidian, with [`obsidian-integration-testing`](https://mnaoumov.dev/obsidian-integration-testing/) |
+
+Every spec scenario about plugin behavior has an automated test. Tooling and CI scenarios are verified by the build and CI.
+
+The integration tests run twice, against `minAppVersion` from `manifest.json` and the latest Obsidian. Each run uses an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched. The first run downloads Obsidian to the system's temporary folder.
+
+A callback passed to `evalInObsidian` runs inside Obsidian: it must be self-contained, and its input and result must be JSON-serializable. End-to-end tests drive the UI with the package's input helpers.
+
+```bash
+npm test                                                   # everything
+npm run build && npx vitest run --project unit             # unit tests only
+npm run build && npx vitest run --project integration:latest
+```
+
 ## Before you open a pull request
 
 ```bash
 npm run build
 npm run lint
+npm test
 ```
 
-CI runs both, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.
+CI runs all three, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.

@@ -8,7 +8,7 @@ An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. 
 2. Run `npm run dev` to rebuild `main.js` when a source file changes.
 3. Reload Obsidian and enable the plugin in **Settings → Community plugins**.
 
-`npm run build` type checks and builds for production, and `npm run lint` lints.
+`npm run build` type checks and builds for production, `npm run lint` lints, and `npm test` runs the tests in a real Obsidian.
 
 ## Manual installation
 
