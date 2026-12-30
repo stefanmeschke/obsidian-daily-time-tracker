@@ -75,14 +75,14 @@ These checks do not run, so violations may only surface in Obsidian's plugin rev
 
 Every spec scenario about plugin behavior has an automated test. Tooling and CI scenarios are verified by the build and CI.
 
-The integration tests run twice, against `minAppVersion` from `manifest.json` and the latest Obsidian. Each run uses an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched. The first run downloads Obsidian to the system's temporary folder.
+The integration tests run against the latest Obsidian only. `minAppVersion` in `manifest.json` was the latest version when it was set; older versions are not tested. The tests use an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched. The first run downloads Obsidian to the system's temporary folder.
 
 A callback passed to `evalInObsidian` runs inside Obsidian: it must be self-contained, and its input and result must be JSON-serializable. End-to-end tests drive the UI with the package's input helpers.
 
 ```bash
 npm test                                                   # everything
 npm run build && npx vitest run --project unit             # unit tests only
-npm run build && npx vitest run --project integration:latest
+npm run build && npx vitest run --project integration
 ```
 
 ## Before you open a pull request

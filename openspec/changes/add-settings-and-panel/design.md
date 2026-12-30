@@ -13,7 +13,7 @@
 - Store activities in plugin data as `activities: { id: string; name: string }[]`. A stable id lets later changes survive a rename. Plain strings would be simpler but tie bookings to the name.
 - Generate ids without Node APIs.
 - Implement the panel as an `ItemView` in `src/ui/`, reusing an existing leaf of its view type before creating one.
-- Keep `minAppVersion` at 1.0.0 and avoid newer APIs.
+- `minAppVersion` is 1.16.2, so APIs up to that version are allowed.
 - Do not detach the panel's leaves in `onunload`, per the Obsidian plugin guidelines.
 
 ## Risks / Trade-offs
