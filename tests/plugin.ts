@@ -1,7 +1,9 @@
 /** Helpers that drive the plugin's UI in Obsidian from the integration tests. */
+import { mkdir, writeFile } from 'node:fs/promises';
 import { evalInObsidian, reloadPlugin } from 'obsidian-integration-testing';
 import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
 import type { App } from 'obsidian';
+import { vi } from 'vitest';
 import manifest from '../manifest.json';
 
 export const pluginId = manifest.id;
@@ -122,4 +124,143 @@ export function dialogError() {
 export async function addActivity(name: string) {
 	await select('Add activity');
 	await submitName(name);
+}
+
+/** Writes a JSON report next to the harness's dumps, which CI uploads. */
+export async function writeReport(name: string, content: unknown) {
+	const directory = 'dist/integration-test-failures';
+	await mkdir(directory, { recursive: true });
+	await writeFile(
+		`${directory}/${name.replace(/\W+/g, '-')}-${Date.now()}.json`,
+		JSON.stringify(content, null, 2),
+	);
+}
+
+/** What decides whether Obsidian loads the plugin when it starts. */
+export function startupState() {
+	return evalInObsidian({
+		input: { pluginId },
+		callback: async ({ app, pluginId }) => {
+			const { plugins } = app as unknown as {
+				plugins: {
+					isEnabled(): boolean;
+					enabledPlugins: Set<string>;
+					enabledListUnreadable?: boolean;
+					manifests: object;
+					plugins: object;
+					failedLoads?: Set<string>;
+				};
+			};
+			const read = async (file: string) => {
+				try {
+					return await app.vault.adapter.read(
+						`${app.vault.configDir}/${file}`,
+					);
+				} catch (error) {
+					return `unreadable: ${String(error)}`;
+				}
+			};
+			return {
+				restarted: !('beforeRestart' in window),
+				layoutReady: app.workspace.layoutReady,
+				pluginLoaded: pluginId in plugins.plugins,
+				communityPluginsOn: plugins.isEnabled(),
+				enabled: [...plugins.enabledPlugins],
+				enabledListUnreadable: plugins.enabledListUnreadable ?? null,
+				installed: Object.keys(plugins.manifests),
+				failedLoads: [...(plugins.failedLoads ?? [])],
+				communityPluginsFile: await read('community-plugins.json'),
+				dataFile: await read(`plugins/${pluginId}/data.json`),
+				notices: Array.from(
+					document.querySelectorAll('.notice'),
+					(el) => el.textContent,
+				),
+			};
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+/** Loads the plugin by hand, to surface the error that startup swallowed. */
+function loadAgain() {
+	return evalInObsidian({
+		input: { pluginId },
+		callback: async ({ app, pluginId }) => {
+			const { plugins } = app as unknown as {
+				plugins: {
+					plugins: object;
+					loadPlugin(id: string): Promise<unknown>;
+				};
+			};
+			try {
+				await plugins.loadPlugin(pluginId);
+				return pluginId in plugins.plugins
+					? 'loads when asked'
+					: 'returns without loading';
+			} catch (error) {
+				return error instanceof Error
+					? (error.stack ?? error.message)
+					: String(error);
+			}
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+/**
+ * Reloads the whole app window, not only the plugin, and waits for the plugin to
+ * be back. A failure reports the state before and after the reload.
+ */
+export async function restartApp() {
+	// Obsidian writes the list of enabled plugins up to a second late. Reloading
+	// earlier keeps a stale list, possibly one without this plugin from the
+	// restart in `resetPlugin`, so save it now.
+	await evalInObsidian({
+		callback: async ({ app }) => {
+			await (
+				app as unknown as { plugins: { saveConfig(): Promise<unknown> } }
+			).plugins.saveConfig();
+		},
+		vaultPath: vaultPath(),
+	});
+	const before = await startupState();
+	await evalInObsidian({
+		callback: ({ app }) => {
+			(window as { beforeRestart?: boolean }).beforeRestart = true;
+			// late enough for this call to return before the window reloads
+			window.setTimeout(
+				() =>
+					(app as unknown as InternalApp).commands.executeCommandById(
+						'app:reload',
+					),
+				500,
+			);
+		},
+		vaultPath: vaultPath(),
+	});
+
+	let after: Awaited<ReturnType<typeof startupState>> | undefined;
+	try {
+		// evaluating fails while the window reloads, so retry until it is back
+		await vi.waitFor(
+			async () => {
+				after = await startupState();
+				if (
+					!after.restarted ||
+					!after.layoutReady ||
+					!after.pluginLoaded
+				) {
+					throw new Error('Not back yet');
+				}
+			},
+			{ timeout: 20_000, interval: 200 },
+		);
+	} catch {
+		const report = JSON.stringify(
+			{ before, after, loadAgain: await loadAgain() },
+			null,
+			2,
+		);
+		throw new Error(`The plugin is not back after a restart:\n${report}`);
+	}
 }
