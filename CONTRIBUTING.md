@@ -20,7 +20,7 @@ mise deps      # npm dependencies
 
 Start your AI coding agent from a shell with mise activated, so that it finds `openspec`.
 
-Without mise, install Node.js 24, run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`.
+Without mise, install Node.js 24 (and, on Linux, Obsidian as `obsidian` on your `PATH`), run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`.
 
 When you change the OpenSpec version in `mise.toml`, run `openspec update` and commit the regenerated skills.
 
