@@ -2,7 +2,7 @@
 	"id": "daily-time-tracker",
 	"name": "Daily Time Tracker",
 	"version": "1.0.0",
-	"minAppVersion": "1.0.0",
+	"minAppVersion": "1.16.2",
 	"description": "Track work time in the daily note.",
 	"author": "Stefan Meschke",
 	"authorUrl": "https://github.com/stefanmeschke",

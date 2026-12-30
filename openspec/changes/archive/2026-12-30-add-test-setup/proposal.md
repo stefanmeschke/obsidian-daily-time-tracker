@@ -6,7 +6,7 @@ Tests are mandatory for this plugin and manual testing is not wanted. Integratio
 
 - Add Vitest with `obsidian-integration-testing` to test inside a real Obsidian.
 - Add a smoke test and run all tests in CI.
-- Require an automated test for every spec scenario.
+- Require an automated test for every spec scenario about plugin behavior. Tooling and CI scenarios are verified by the build and CI.
 
 Depends on `modernize-toolchain`.
 

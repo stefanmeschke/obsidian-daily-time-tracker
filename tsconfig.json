@@ -10,10 +10,11 @@
 		"noUncheckedIndexedAccess": true,
 		"moduleResolution": "bundler",
 		"isolatedModules": true,
+		"resolveJsonModule": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
 		"allowSyntheticDefaultImports": true,
 		"lib": ["ES2021", "DOM"]
 	},
-	"include": ["src/**/*.ts", "vite.config.ts", "oxlint.config.ts"]
+	"include": ["src/**/*.ts", "vite.config.ts", "oxlint.config.ts", "vitest.config.ts", "tests/**/*.ts"]
 }

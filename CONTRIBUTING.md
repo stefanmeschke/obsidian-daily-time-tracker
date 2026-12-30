@@ -6,7 +6,7 @@ Coding and release conventions are described in [AGENTS.md](AGENTS.md).
 
 ## Setup
 
-[mise](https://mise.jdx.dev/) installs Node.js, npm, and the OpenSpec CLI in the versions defined in [`mise.toml`](mise.toml). [Install mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell, then run the following in the repository root:
+[mise](https://mise.jdx.dev/) installs Node.js, npm, and the OpenSpec CLI in the versions defined in [`mise.toml`](mise.toml), plus Obsidian on Linux. [Install mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell, then run the following in the repository root:
 
 ```bash
 mise trust
@@ -20,7 +20,7 @@ mise deps      # npm dependencies
 
 Start your AI coding agent from a shell with mise activated, so that it finds `openspec`.
 
-Without mise, install Node.js 24, run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`.
+Without mise, install Node.js 24 (and, on Linux, Obsidian as `obsidian` on your `PATH`), run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`.
 
 When you change the OpenSpec version in `mise.toml`, run `openspec update` and commit the regenerated skills.
 
@@ -64,11 +64,35 @@ These checks do not run, so violations may only surface in Obsidian's plugin rev
 - Rules that need type information: `obsidianmd/no-await-chainable`, `no-misused-promises`, `no-plugin-as-component`, `no-unsupported-api`, `no-view-references-in-plugin`, `prefer-create-el`, `prefer-file-manager-trash-file` and `prefer-instanceof`.
 - The other rules of the plugin's ESLint `recommended` config, such as the type-checked `typescript-eslint`, `no-unsanitized`, `@microsoft/sdl`, restricted globals and imports, and the `package.json` dependency check.
 
+## Tests
+
+`npm test` builds the plugin and runs [Vitest](https://vitest.dev/):
+
+| Files | Content |
+| --- | --- |
+| `*.test.ts` | Unit tests, only for algorithms and business logic. The modules they test must not import `obsidian` at runtime. |
+| `tests/*.integration.test.ts` | Integration and end-to-end tests in a real Obsidian, with [`obsidian-integration-testing`](https://mnaoumov.dev/obsidian-integration-testing/) |
+
+Every spec scenario about plugin behavior has an automated test. Tooling and CI scenarios are verified by the build and CI.
+
+The integration tests run against `minAppVersion` from `manifest.json` only, neither older nor newer versions. On Linux, mise installs that Obsidian; on macOS the tests download it on the first run. To move to a new Obsidian, change the version in both `mise.toml` and `manifest.json`, and add it to `versions.json`.
+
+The tests use an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched.
+
+A callback passed to `evalInObsidian` runs inside Obsidian: it must be self-contained, and its input and result must be JSON-serializable. End-to-end tests drive the UI with the package's input helpers.
+
+```bash
+npm test                                                   # everything
+npm run build && npx vitest run --project unit             # unit tests only
+npm run build && npx vitest run --project integration
+```
+
 ## Before you open a pull request
 
 ```bash
 npm run build
 npm run lint
+npm test
 ```
 
-CI runs both, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.
+CI runs all three, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.

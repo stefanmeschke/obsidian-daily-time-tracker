@@ -78,7 +78,11 @@ npm run build
 
 ## Testing
 
-- Manual install for testing: copy `main.js`, `manifest.json`, `styles.css` (if any) to:
+- `npm test` builds and runs all tests. See `CONTRIBUTING.md`.
+- Every spec scenario about plugin behavior has an automated test, mainly an integration or end-to-end test in a real Obsidian (`tests/*.integration.test.ts`). Tooling and CI scenarios are verified by the build and CI.
+- Unit tests (`*.test.ts`) only for algorithms and business logic. Unit-tested modules must not import `obsidian` at runtime. Do not mock the Obsidian API.
+- Write test cases with `test`, not `it`.
+- Manual install: copy `main.js`, `manifest.json`, `styles.css` (if any) to:
     ```
     <Vault>/.obsidian/plugins/<plugin-id>/
     ```

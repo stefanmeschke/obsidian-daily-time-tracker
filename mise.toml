@@ -2,6 +2,9 @@
 node = "24"
 npm = "11"
 "npm:@fission-ai/openspec" = "2.5.0"
+# Obsidian for the integration tests, the same version as minAppVersion in
+# manifest.json. Linux only: on macOS the tests download it themselves.
+"github:obsidianmd/obsidian-releases" = { version = "1.16.2", os = ["linux"], asset_pattern = "obsidian-{version}.tar.gz" }
 
 [settings]
 experimental = true # required for `mise deps`

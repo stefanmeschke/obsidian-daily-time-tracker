@@ -8,7 +8,8 @@
 		"dev": "vite build --watch --mode development",
 		"build": "tsc -noEmit -skipLibCheck && vite build",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
-		"lint": "oxlint src && eslint manifest.json LICENSE"
+		"lint": "oxlint src && eslint manifest.json LICENSE",
+		"test": "npm run build && vitest run"
 	},
 	"keywords": [],
 	"license": "0BSD",
@@ -18,8 +19,10 @@
 		"eslint": "^9.39.5",
 		"eslint-plugin-obsidianmd": "0.6.0",
 		"obsidian": "latest",
+		"obsidian-integration-testing": "19.2.0",
 		"oxlint": "1.100.0",
 		"typescript": "^5.8.3",
-		"vite": "^8.4.6"
+		"vite": "^8.4.6",
+		"vitest": "^5.1.2"
 	}
 }
