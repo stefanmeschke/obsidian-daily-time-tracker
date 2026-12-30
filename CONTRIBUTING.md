@@ -30,6 +30,7 @@ The OpenSpec skills for AI coding agents are committed in `.agents/skills/`. You
 
 | Path | Content |
 | --- | --- |
+| `docs/ADRs/` | Architecture decision records, written during implementation |
 | `openspec/config.yaml` | Project context given to the agent when it writes artifacts |
 | `openspec/specs/` | Specifications of the current behavior |
 | `openspec/changes/<name>/` | Proposed changes: `proposal.md`, `specs/`, `design.md`, `tasks.md` |
@@ -61,4 +62,4 @@ npm run build
 npm run lint
 ```
 
-CI runs both on every pull request and on every push to `main`. A branch without a pull request is not checked.
+CI runs both, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.

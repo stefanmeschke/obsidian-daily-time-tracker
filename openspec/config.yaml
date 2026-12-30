@@ -12,3 +12,9 @@ context: |
   Electron APIs.
   Conventions: follow AGENTS.md. Keep src/main.ts limited to the plugin
   lifecycle and put feature logic in separate modules.
+
+rules:
+  design:
+    - Read the ADRs in force in docs/ADRs/ and the design.md of open changes first.
+  tasks:
+    - The last task records the significant decisions actually made as ADRs in docs/ADRs/, if there are any.

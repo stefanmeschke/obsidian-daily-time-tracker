@@ -267,3 +267,8 @@ this.registerInterval(
 - Developer policies: https://docs.obsidian.md/Developer+policies
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
+
+## Architecture decision records
+
+- ADRs live in `docs/ADRs/`; follow `docs/ADRs/README.md`.
+- Write them while implementing a change, not while planning it. A change can have none.
