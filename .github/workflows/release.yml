@@ -8,9 +8,6 @@ on:
 jobs:
     build:
         runs-on: ubuntu-latest
-        env:
-            # only the tests need Obsidian
-            MISE_DISABLE_TOOLS: github:obsidianmd/obsidian-releases
         permissions:
             contents: write
             id-token: write
