@@ -267,3 +267,9 @@ this.registerInterval(
 - Developer policies: https://docs.obsidian.md/Developer+policies
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
+
+## Architecture decision records
+
+- ADRs live in `adr/`. Read the ones in force (not superseded) before planning or implementing a change.
+- Every OpenSpec change creates at least one ADR.
+- Never edit an ADR that is on `main`. Record a new ADR that supersedes it.

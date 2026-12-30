@@ -1,4 +1,4 @@
-schema: spec-driven
+schema: spec-driven-with-adr
 
 context: |
   Language: English. Write all OpenSpec artifacts (proposals, specs, designs,
@@ -12,3 +12,7 @@ context: |
   Electron APIs.
   Conventions: follow AGENTS.md. Keep src/main.ts limited to the plugin
   lifecycle and put feature logic in separate modules.
+
+rules:
+  adr:
+    - Every change creates at least one ADR in adr/ at the repository root.
