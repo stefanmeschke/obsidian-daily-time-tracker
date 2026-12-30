@@ -12,6 +12,11 @@ jobs:
         steps:
             - uses: actions/checkout@v6
             - uses: jdx/mise-action@v5 # installs the tools from mise.toml
-            - run: npm ci
+            - uses: actions/cache@v6 # npm downloads, mise-action only caches the tools
+              with:
+                  path: ~/.npm
+                  key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+                  restore-keys: npm-${{ runner.os }}-
+            - run: mise deps
             - run: npm run build --if-present
             - run: npm run lint

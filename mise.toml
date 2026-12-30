@@ -8,3 +8,4 @@ experimental = true # required for `mise deps`
 
 [deps.npm]
 auto = true # also install before `mise run` and `mise exec`
+run = "npm ci" # install exactly what the lockfile says, never change it

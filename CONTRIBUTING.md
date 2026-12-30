@@ -14,6 +14,8 @@ mise install   # tools
 mise deps      # npm dependencies
 ```
 
+`mise deps` runs `npm ci`, so it fails instead of changing `package-lock.json` when that doesn't match `package.json`. To add or update a dependency, use `npm install <package>`.
+
 `mise run` and `mise exec` also install the dependencies automatically when `package.json` or `package-lock.json` changed. `mise deps` is experimental, which `mise.toml` enables for this repository.
 
 Start your AI coding agent from a shell with mise activated, so that it finds `openspec`.
