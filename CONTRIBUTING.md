@@ -13,7 +13,7 @@ npm install
 npm install -g @fission-ai/openspec@latest
 ```
 
-The OpenSpec skills for AI coding agents are committed in `.agents/skills/`, which [opencode](https://opencode.ai/) and pi both read. You do not need to run `openspec init`.
+The OpenSpec skills for AI coding agents are committed in `.agents/skills/`. You do not need to run `openspec init`.
 
 ## Layout
 
