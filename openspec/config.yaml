@@ -1,0 +1,14 @@
+schema: spec-driven
+
+context: |
+  Language: English. Write all OpenSpec artifacts (proposals, specs, designs,
+  tasks) in English.
+
+  Project: Daily Time Tracker, an Obsidian community plugin that tracks work
+  time in the daily note. The source still contains the sample plugin code.
+  Tech stack: TypeScript, Obsidian API, esbuild, npm.
+  Checks: npm run build (type check and bundle), npm run lint. No test runner.
+  Platforms: desktop and mobile (isDesktopOnly is false), so avoid Node and
+  Electron APIs.
+  Conventions: follow AGENTS.md. Keep src/main.ts limited to the plugin
+  lifecycle and put feature logic in separate modules.
