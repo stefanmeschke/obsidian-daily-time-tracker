@@ -9,6 +9,75 @@ npm = "11"
 [settings]
 experimental = true # required for `mise deps`
 
+[env]
+# local settings, see .env.example
+_.file = ".env"
+_.path = "node_modules/.bin"
+
+[tasks.build]
+description = "Type check and build the plugin"
+run = ["tsc -noEmit -skipLibCheck", "vite build"]
+
+[tasks.dev]
+description = "Rebuild main.js when a source file changes"
+run = "vite build --watch --mode development"
+
+[tasks.lint]
+description = "Lint the source, manifest and license"
+# most Obsidian rules only warn, so warnings fail too
+run = [
+    "oxlint --deny-warnings src",
+    "eslint --max-warnings 0 manifest.json LICENSE",
+]
+
+[tasks."lint:selftest"]
+description = "Check that the linters still report known violations"
+run = "node scripts/lint-selftest.mjs"
+
+[tasks.test]
+description = "Build and run all tests"
+depends = ["build"]
+run = "vitest run"
+
+[tasks."test:unit"]
+description = "Run the unit tests"
+run = "vitest run --project unit"
+
+[tasks."test:integration"]
+description = "Build and run the tests in a real Obsidian"
+depends = ["build"]
+run = "vitest run --project integration"
+
+[tasks."spec:validate"]
+description = "Validate the OpenSpec specs and changes"
+env = { OPENSPEC_TELEMETRY = "0" }
+run = "openspec validate --all --strict"
+
+[tasks.check]
+description = "Run everything that CI runs"
+run = [
+    { task = "build" },
+    { task = "lint" },
+    { task = "lint:selftest" },
+    { task = "test" },
+    { task = "release:check" },
+    { task = "spec:validate" },
+]
+
+[tasks."release:local"]
+description = "Build and install the plugin into your vault (.env)"
+depends = ["build"]
+run = "node scripts/release-local.mjs"
+
+[tasks."release:check"]
+description = "Check versions and release files; optionally pass the tag"
+depends = ["build"]
+run = "node scripts/release-check.mjs"
+
+[tasks."release:tag"]
+description = "Bump, commit and tag a version: patch, minor or major"
+run = "npm version"
+
 [deps.npm]
 auto = true # also install before `mise run` and `mise exec`
 run = "npm ci" # install exactly what the lockfile says, never change it

@@ -6,7 +6,11 @@ on:
             - '*'
 
 jobs:
-    build:
+    ci:
+        uses: ./.github/workflows/ci.yml
+
+    release:
+        needs: ci
         runs-on: ubuntu-latest
         permissions:
             contents: write
@@ -21,7 +25,7 @@ jobs:
             - name: Build plugin
               run: |
                   mise deps
-                  npm run build
+                  mise run release:check "$GITHUB_REF_NAME"
 
             - name: Check for optional styles
               id: styles

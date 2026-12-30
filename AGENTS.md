@@ -9,34 +9,34 @@
 ## Environment & tooling
 
 - Node.js: use Node 24, as pinned in `mise.toml`.
-- **Package manager: npm**.
+- **Package manager: npm**. Run everything through mise tasks (`mise tasks`); do not add npm scripts.
 - **Bundler: Vite** in library mode (`vite.config.ts`). It writes `main.js` to the repository root, so never enable `emptyOutDir`. `tsc` does the type checking.
 - Types: `obsidian` type definitions.
 
 ### Install
 
 ```bash
-npm install
+mise deps
 ```
 
 ### Dev (watch)
 
 ```bash
-npm run dev
+mise run dev
 ```
 
 ### Production build
 
 ```bash
-npm run build
+mise run build
 ```
 
 ## Linting
 
 - Oxlint checks `src/` and loads `eslint-plugin-obsidianmd` as a JS plugin (`oxlint.config.ts`).
 - ESLint only checks `manifest.json` and `LICENSE` (`eslint.config.js`). Do not add source rules to it.
-- Run `npm run lint` to lint the project.
-- A GitHub Action builds and lints every pull request and every push to `main`.
+- Run `mise run lint` to lint the project.
+- The `Continuous integration` workflow runs `mise run check` steps on every pull request and every push to `main`.
 
 ## File & folder conventions
 
@@ -78,7 +78,7 @@ npm run build
 
 ## Testing
 
-- `npm test` builds and runs all tests. See `CONTRIBUTING.md`.
+- `mise run test` builds and runs all tests. See `CONTRIBUTING.md`.
 - Every spec scenario about plugin behavior has an automated test, mainly an integration or end-to-end test in a real Obsidian (`tests/*.integration.test.ts`). Tooling and CI scenarios are verified by the build and CI.
 - Unit tests (`*.test.ts`) only for algorithms and business logic. Unit-tested modules must not import `obsidian` at runtime. Do not mock the Obsidian API.
 - Write test cases with `test`, not `it`.
@@ -258,7 +258,7 @@ this.registerInterval(
 ## Troubleshooting
 
 - Plugin doesn't load after build: ensure `main.js` and `manifest.json` are at the top level of the plugin folder under `<Vault>/.obsidian/plugins/<plugin-id>/`.
-- Build issues: if `main.js` is missing, run `npm run build` or `npm run dev` to compile your TypeScript source code.
+- Build issues: if `main.js` is missing, run `mise run build` or `mise run dev` to compile your TypeScript source code.
 - Commands not appearing: verify `addCommand` runs after `onload` and IDs are unique.
 - Settings not persisting: ensure `loadData`/`saveData` are awaited and you re-render the UI after changes.
 - Mobile-only issues: confirm you're not using desktop-only APIs; check `isDesktopOnly` and adjust.

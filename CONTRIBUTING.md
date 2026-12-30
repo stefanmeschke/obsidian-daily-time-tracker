@@ -20,11 +20,33 @@ mise deps      # npm dependencies
 
 Start your AI coding agent from a shell with mise activated, so that it finds `openspec`.
 
-Without mise, install Node.js 24 (and, on Linux, Obsidian as `obsidian` on your `PATH`), run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`.
+Without mise, install Node.js 24 (and, on Linux, Obsidian as `obsidian` on your `PATH`), run `npm install`, and run `npm install -g @fission-ai/openspec@2.5.0`. The tasks below still need mise; without it, run the commands listed in `mise.toml` with `node_modules/.bin` on your `PATH`.
 
 When you change the OpenSpec version in `mise.toml`, run `openspec update` and commit the regenerated skills.
 
 The OpenSpec skills for AI coding agents are committed in `.agents/skills/`. You do not need to run `openspec init`.
+
+## Tasks
+
+[`mise.toml`](mise.toml) is the only place that defines how to run things, locally and in CI. `mise tasks` lists them all. Add a task there instead of an npm script; the `version` script in `package.json` stays because `npm version` calls it.
+
+| Task | What it does |
+| --- | --- |
+| `mise run dev` | Rebuild `main.js` on change |
+| `mise run build` | Type check and build |
+| `mise run lint` | Lint; warnings fail too |
+| `mise run lint:selftest` | Check that the linters still report known violations |
+| `mise run test`, `test:unit`, `test:integration` | Tests |
+| `mise run check` | Everything CI runs |
+| `mise run release:local` | Install into your vault |
+| `mise run release:check` | Check versions and release files |
+| `mise run release:tag patch` | Bump, commit and tag a version |
+
+## Try it in your vault
+
+1. `cp .env.example .env` and set `OBSIDIAN_VAULT_PATH` to the folder that contains `.obsidian`. Git ignores `.env`.
+2. `mise run release:local` builds and copies `main.js`, `manifest.json` and `styles.css` to `.obsidian/plugins/daily-time-tracker/`. The plugin's `data.json` stays as it is.
+3. The first time, enable **Daily Time Tracker** in **Settings → Community plugins**. After later installs, disable and enable it again, or restart Obsidian.
 
 ## Layout
 
@@ -57,7 +79,7 @@ openspec validate --all      # check changes and specs
 
 ## Lint
 
-`npm run lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter) on `src/`, with the rules of `eslint-plugin-obsidianmd` that need no type information. ESLint checks only `manifest.json` and `LICENSE`, which Oxlint cannot parse. Oxlint's JS plugins are alpha, so `oxlint` and `eslint-plugin-obsidianmd` are pinned to exact versions.
+`mise run lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter) on `src/`, with the rules of `eslint-plugin-obsidianmd` that need no type information. ESLint checks only `manifest.json` and `LICENSE`, which Oxlint cannot parse. Oxlint's JS plugins are alpha, so `oxlint` and `eslint-plugin-obsidianmd` are pinned to exact versions.
 
 These checks do not run, so violations may only surface in Obsidian's plugin review:
 
@@ -66,7 +88,7 @@ These checks do not run, so violations may only surface in Obsidian's plugin rev
 
 ## Tests
 
-`npm test` builds the plugin and runs [Vitest](https://vitest.dev/):
+`mise run test` builds the plugin and runs [Vitest](https://vitest.dev/):
 
 | Files | Content |
 | --- | --- |
@@ -82,17 +104,19 @@ The tests use an isolated, hidden Obsidian with a temporary vault, so your Obsid
 A callback passed to `evalInObsidian` runs inside Obsidian: it must be self-contained, and its input and result must be JSON-serializable. End-to-end tests drive the UI with the package's input helpers.
 
 ```bash
-npm test                                                   # everything
-npm run build && npx vitest run --project unit             # unit tests only
-npm run build && npx vitest run --project integration
+mise run test               # everything
+mise run test:unit          # unit tests only
+mise run test:integration
 ```
 
-## Before you open a pull request
+## Pull requests and CI
+
+Only collaborators can open pull requests. `main` changes only through a pull request whose `ci` check passed. Run the same checks first:
 
 ```bash
-npm run build
-npm run lint
-npm test
+mise run check
 ```
 
-CI runs all three, plus `openspec validate --all --strict`, on every pull request and on every push to `main`. A branch without a pull request is not checked.
+The **Continuous integration** workflow (`ci.yml`) runs them on every pull request and on every push to `main`, and the release workflow reuses it.
+
+Dependabot pull requests, major updates included, merge automatically once `ci` passes; red ones stay open. Versions are proposed 7 days after their release. `obsidian` and `@types/node` majors are not proposed: raise them together with `minAppVersion` and the Node.js version. Merges by the auto-merge do not run CI on `main`.
