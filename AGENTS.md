@@ -37,7 +37,7 @@ npm run build
 
 - ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
 - Run `npm run lint` to lint the project.
-- A GitHub Action automatically lints every commit on all branches.
+- A GitHub Action builds and lints every pull request and every push to `main`.
 
 ## File & folder conventions
 
