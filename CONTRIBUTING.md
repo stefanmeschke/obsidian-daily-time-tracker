@@ -55,6 +55,15 @@ openspec show <name>         # details of a change or spec
 openspec validate --all      # check changes and specs
 ```
 
+## Lint
+
+`npm run lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter) on `src/`, with the rules of `eslint-plugin-obsidianmd` that need no type information. ESLint checks only `manifest.json` and `LICENSE`, which Oxlint cannot parse. Oxlint's JS plugins are alpha, so `oxlint` and `eslint-plugin-obsidianmd` are pinned to exact versions.
+
+These checks do not run, so violations may only surface in Obsidian's plugin review:
+
+- Rules that need type information: `obsidianmd/no-await-chainable`, `no-misused-promises`, `no-plugin-as-component`, `no-unsupported-api`, `no-view-references-in-plugin`, `prefer-create-el`, `prefer-file-manager-trash-file` and `prefer-instanceof`.
+- The other rules of the plugin's ESLint `recommended` config, such as the type-checked `typescript-eslint`, `no-unsanitized`, `@microsoft/sdl`, restricted globals and imports, and the `package.json` dependency check.
+
 ## Before you open a pull request
 
 ```bash

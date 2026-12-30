@@ -9,11 +9,9 @@
 ## Environment & tooling
 
 - Node.js: use Node 24, as pinned in `mise.toml`.
-- **Package manager: npm** (required for this sample - `package.json` defines npm scripts and dependencies).
-- **Bundler: esbuild** (required for this sample - `esbuild.config.mjs` and build scripts depend on it). Alternative bundlers like Rollup or webpack are acceptable for other projects if they bundle all external dependencies into `main.js`.
+- **Package manager: npm**.
+- **Bundler: Vite** in library mode (`vite.config.ts`). It writes `main.js` to the repository root, so never enable `emptyOutDir`. `tsc` does the type checking.
 - Types: `obsidian` type definitions.
-
-**Note**: This sample project has specific technical dependencies on npm and esbuild. If you're creating a plugin from scratch, you can choose different tools, but you'll need to replace the build configuration accordingly.
 
 ### Install
 
@@ -35,7 +33,8 @@ npm run build
 
 ## Linting
 
-- ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
+- Oxlint checks `src/` and loads `eslint-plugin-obsidianmd` as a JS plugin (`oxlint.config.ts`).
+- ESLint only checks `manifest.json` and `LICENSE` (`eslint.config.js`). Do not add source rules to it.
 - Run `npm run lint` to lint the project.
 - A GitHub Action builds and lints every pull request and every push to `main`.
 
