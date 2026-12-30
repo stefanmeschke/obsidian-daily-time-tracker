@@ -30,7 +30,7 @@ The OpenSpec skills for AI coding agents are committed in `.agents/skills/`. You
 
 | Path | Content |
 | --- | --- |
-| `adr/` | Architecture decision records, written during implementation |
+| `docs/ADRs/` | Architecture decision records, written during implementation |
 | `openspec/config.yaml` | Project context given to the agent when it writes artifacts |
 | `openspec/specs/` | Specifications of the current behavior |
 | `openspec/changes/<name>/` | Proposed changes: `proposal.md`, `specs/`, `design.md`, `tasks.md` |

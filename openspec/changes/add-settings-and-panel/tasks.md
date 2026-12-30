@@ -20,4 +20,4 @@
 
 ## 5. Decisions
 
-- [ ] 5.1 Record the significant decisions actually made as ADRs, following `adr/README.md`, if there are any
+- [ ] 5.1 Record the significant decisions actually made as ADRs, following `docs/ADRs/README.md`, if there are any

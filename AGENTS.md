@@ -270,5 +270,5 @@ this.registerInterval(
 
 ## Architecture decision records
 
-- ADRs live in `adr/`; follow `adr/README.md`.
+- ADRs live in `docs/ADRs/`; follow `docs/ADRs/README.md`.
 - Write them while implementing a change, not while planning it. A change can have none.

@@ -15,6 +15,6 @@ context: |
 
 rules:
   design:
-    - Read the ADRs in force in adr/ and the design.md of open changes first.
+    - Read the ADRs in force in docs/ADRs/ and the design.md of open changes first.
   tasks:
-    - The last task records the significant decisions actually made as ADRs in adr/, if there are any.
+    - The last task records the significant decisions actually made as ADRs in docs/ADRs/, if there are any.
