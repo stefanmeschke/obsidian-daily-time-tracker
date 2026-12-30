@@ -6,7 +6,7 @@ Coding and release conventions are described in [AGENTS.md](AGENTS.md).
 
 ## Setup
 
-[mise](https://mise.jdx.dev/) installs Node.js, npm, and the OpenSpec CLI in the versions defined in [`mise.toml`](mise.toml). [Install mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell, then run the following in the repository root:
+[mise](https://mise.jdx.dev/) installs Node.js, npm, and the OpenSpec CLI in the versions defined in [`mise.toml`](mise.toml), plus Obsidian on Linux. [Install mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell, then run the following in the repository root:
 
 ```bash
 mise trust
@@ -75,7 +75,9 @@ These checks do not run, so violations may only surface in Obsidian's plugin rev
 
 Every spec scenario about plugin behavior has an automated test. Tooling and CI scenarios are verified by the build and CI.
 
-The integration tests run against the latest Obsidian only. `minAppVersion` in `manifest.json` was the latest version when it was set; older versions are not tested. The tests use an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched. The first run downloads Obsidian to the system's temporary folder.
+The integration tests run against `minAppVersion` from `manifest.json` only, neither older nor newer versions. On Linux, mise installs that Obsidian; on macOS the tests download it on the first run. To move to a new Obsidian, change the version in both `mise.toml` and `manifest.json`, and add it to `versions.json`.
+
+The tests use an isolated, hidden Obsidian with a temporary vault, so your Obsidian and vaults stay untouched.
 
 A callback passed to `evalInObsidian` runs inside Obsidian: it must be self-contained, and its input and result must be JSON-serializable. End-to-end tests drive the UI with the package's input helpers.
 

@@ -6,7 +6,7 @@
 ## 2. Setup
 
 - [x] 2.1 Configure the unit and integration projects and the `test` script
-- [x] 2.2 Run the integration tests against the latest Obsidian, with `minAppVersion` raised to it
+- [x] 2.2 Run the integration tests against `minAppVersion`, raised to the latest Obsidian
 
 ## 3. Rules
 

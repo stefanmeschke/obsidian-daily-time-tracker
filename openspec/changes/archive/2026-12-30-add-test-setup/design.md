@@ -13,8 +13,8 @@ There is no test runner yet.
 - Two kinds of Vitest projects: `*.test.ts` for units and `*.integration.test.ts` for Obsidian. Unit-tested modules must not import `obsidian` at runtime.
 - Set `fileParallelism: false` for integration tests and use the package's Vitest global setup for plugins.
 - The package only installs from `dist/build`, so a wrapper around its global setup stages the root build there. Releases still ship from the root.
-- Run integration tests against the latest Obsidian only, and raise `minAppVersion` to 1.16.2. Testing 1.0.0 as well was rejected.
-- Download the Obsidian installer of the tested version, so no installed Obsidian is needed.
+- Run integration tests against `minAppVersion` only, raised to 1.16.2, the latest version at the time. Testing 1.0.0 as well was rejected.
+- Pin Obsidian in `mise.toml`, so CI installs and caches it like the other tools. The package finds only `/Applications` on macOS, so it downloads the same version there.
 - In CI, run under Xvfb and lift Ubuntu's AppArmor restriction on user namespaces, which keeps Electron's sandbox on. Disabling the sandbox was rejected.
 - Callbacks passed to `evalInObsidian` must be self-contained; inputs and results must be JSON-serializable.
 - End-to-end tests drive the UI with the package's input helpers.
@@ -25,5 +25,5 @@ There is no test runner yet.
 
 ## Open Questions
 
-- Resolved: `minAppVersion` is raised to 1.16.2, and only the latest Obsidian is tested.
+- Resolved: `minAppVersion` is raised to 1.16.2, and only that version is tested.
 - How to cover mobile later.

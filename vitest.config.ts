@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import manifest from './manifest.json' with { type: 'json' };
 
 export default defineConfig({
 	test: {
@@ -20,9 +21,13 @@ export default defineConfig({
 					environmentOptions: {
 						obsidianTransport: {
 							type: 'obsidian-cdp',
-							obsidianVersion: 'public-latest',
-							// download the app, so that no installed Obsidian is needed
-							obsidianInstallerVersion: 'public-latest',
+							obsidianVersion: manifest.minAppVersion,
+							// On Linux mise provides `obsidian`, see mise.toml.
+							// Elsewhere the harness downloads it.
+							obsidianInstallerVersion:
+								process.platform === 'linux'
+									? undefined
+									: manifest.minAppVersion,
 							isObsidianAppVisible: false,
 						},
 					},
