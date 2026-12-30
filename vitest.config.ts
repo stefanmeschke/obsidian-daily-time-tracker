@@ -28,6 +28,8 @@ export default defineConfig({
 						obsidianTransport: {
 							type: 'obsidian-cdp',
 							obsidianVersion: version,
+							// download the app, so that no installed Obsidian is needed
+							obsidianInstallerVersion: version,
 							isObsidianAppVisible: false,
 						},
 					},
