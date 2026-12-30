@@ -23,7 +23,7 @@ Define what building and linting the plugin must produce, independent of source 
 - **THEN** `main.js` is rebuilt
 
 ### Requirement: Lint
-`npm run lint` SHALL check the source with Oxlint, including the Obsidian rules that need no type information, and SHALL exit non-zero on an error.
+`npm run lint` SHALL check the source with Oxlint, including the Obsidian rules that need no type information, SHALL check `manifest.json` and `LICENSE` with the Obsidian rules for them, and SHALL exit non-zero on an error.
 
 #### Scenario: Clean source
 - **WHEN** `npm run lint` runs on the main branch
@@ -31,4 +31,8 @@ Define what building and linting the plugin must produce, independent of source 
 
 #### Scenario: Rule violation
 - **WHEN** the source violates an enabled Obsidian rule
+- **THEN** `npm run lint` fails
+
+#### Scenario: Invalid manifest
+- **WHEN** `manifest.json` misses a required field
 - **THEN** `npm run lint` fails
