@@ -12,11 +12,17 @@ jobs:
         steps:
             - uses: actions/checkout@v6
             - uses: jdx/mise-action@v5 # installs the tools from mise.toml
-            - uses: actions/cache@v6 # npm downloads, mise-action only caches the tools
+            - uses: actions/cache/restore@v6 # npm downloads, mise-action only caches the tools
+              id: npm-cache
               with:
                   path: ~/.npm
                   key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
                   restore-keys: npm-${{ runner.os }}-
             - run: mise deps
+            - uses: actions/cache/save@v6 # save right away, so that a failing lint does not discard it
+              if: steps.npm-cache.outputs.cache-hit != 'true'
+              with:
+                  path: ~/.npm
+                  key: ${{ steps.npm-cache.outputs.cache-primary-key }}
             - run: npm run build --if-present
             - run: npm run lint
