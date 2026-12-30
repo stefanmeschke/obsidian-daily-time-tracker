@@ -18,6 +18,9 @@ updates:
       ignore:
           # follows minAppVersion in manifest.json
           - dependency-name: obsidian
+          # typescript-eslint, which the lint tooling uses, needs < 6.1
+          - dependency-name: typescript
+            versions: ['7.x']
           # follows the Node.js version in mise.toml
           - dependency-name: '@types/node'
             update-types: ['version-update:semver-major']
