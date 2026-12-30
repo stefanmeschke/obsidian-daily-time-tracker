@@ -76,15 +76,18 @@ describe('rename an activity', () => {
 			.toEqual(['Meetings', 'Customer support', 'Review']);
 	});
 
-	test.each(['  ', 'meetings'])(
+	test.each([
+		['  ', 'Enter a name.'],
+		['meetings', 'An activity with this name already exists.'],
+	])(
 		'keeps the previous name when renaming to "%s"',
-		async (name) => {
+		async (name, message) => {
 			await given('Meetings', 'Support');
 
 			await select('Rename', 'Support');
 			await submitName(name);
 
-			await expect.poll(dialogError).not.toBe('');
+			await expect.poll(dialogError).toBe(message);
 			expect(await listedNames()).toEqual(['Meetings', 'Support']);
 		},
 	);
@@ -113,10 +116,13 @@ describe('persist activities', () => {
 		await evalInObsidian({
 			callback: ({ app }) => {
 				(window as { beforeRestart?: boolean }).beforeRestart = true;
-				window.setTimeout(() =>
-					(app as unknown as InternalApp).commands.executeCommandById(
-						'app:reload',
-					),
+				// late enough for this call to return before the window reloads
+				window.setTimeout(
+					() =>
+						(
+							app as unknown as InternalApp
+						).commands.executeCommandById('app:reload'),
+					500,
 				);
 			},
 			vaultPath: vaultPath(),

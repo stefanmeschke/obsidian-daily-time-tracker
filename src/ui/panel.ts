@@ -17,14 +17,5 @@ export function registerPanel(plugin: Plugin) {
 }
 
 async function openPanel({ app: { workspace } }: Plugin) {
-	let leaf = workspace.getLeavesOfType(PANEL_VIEW_TYPE)[0];
-	if (!leaf) {
-		const rightLeaf = workspace.getRightLeaf(false);
-		if (!rightLeaf) {
-			return;
-		}
-		leaf = rightLeaf;
-		await leaf.setViewState({ type: PANEL_VIEW_TYPE, active: true });
-	}
-	await workspace.revealLeaf(leaf);
+	await workspace.ensureSideLeaf(PANEL_VIEW_TYPE, 'right', { active: true });
 }

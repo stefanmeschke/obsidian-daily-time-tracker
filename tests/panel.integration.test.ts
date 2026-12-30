@@ -85,6 +85,20 @@ describe('tracker panel', () => {
 		expect(await panels()).toHaveLength(1);
 	});
 
+	test('adds only one panel when opened twice at once', async () => {
+		await evalInObsidian({
+			callback: ({ app }) => {
+				const { commands } = app as unknown as InternalApp;
+				commands.executeCommandById('daily-time-tracker:open-panel');
+				commands.executeCommandById('daily-time-tracker:open-panel');
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect.poll(panels).toMatchObject([openPanel]);
+		expect(await panels()).toHaveLength(1);
+	});
+
 	test('shows the title and the message', async () => {
 		await runOpenCommand();
 
