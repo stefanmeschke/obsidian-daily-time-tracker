@@ -8,6 +8,7 @@ Releases attach `main.js`, `manifest.json` and `styles.css` from the repository 
 
 ## Decisions
 
+- Build with Vite because Vitest, the chosen test runner, is built on it. Keeping esbuild would mean a second tool configuration.
 - Vite library mode, CommonJS, `outDir` at the root with `emptyOutDir: false`. Emptying the root would delete the repository.
 - Keep `tsc -noEmit` for type checking, because Vite does not type check.
 - Run `eslint-plugin-obsidianmd` through Oxlint JS plugins (alpha). Rules that need the TypeScript checker cannot run there and are dropped for now. A second ESLint pass for those rules was rejected to keep one linter.

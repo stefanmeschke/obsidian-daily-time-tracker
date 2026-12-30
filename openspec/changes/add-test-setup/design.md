@@ -9,6 +9,7 @@ There is no test runner yet.
 ## Decisions
 
 - Vitest with `obsidian-integration-testing`, pinned to an exact version. `wdio-obsidian-service` was considered; Vitest was preferred.
+- Cover every spec scenario with an automated test, mainly integration and end-to-end tests. Unit tests only for algorithms and business logic. Mostly unit tests would say little about behavior in the app.
 - Two Vitest projects: `*.test.ts` for units and `*.integration.test.ts` for Obsidian. Unit-tested modules must not import `obsidian` at runtime.
 - Set `fileParallelism: false` for integration tests and use the package's Vitest global setup for plugins.
 - Callbacks passed to `evalInObsidian` must be self-contained; inputs and results must be JSON-serializable.

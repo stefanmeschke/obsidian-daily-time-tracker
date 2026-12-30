@@ -20,3 +20,7 @@
 
 - [ ] 5.1 Run `npm run build` and `npm run lint`, and check each spec scenario
 - [ ] 5.2 Confirm CI is green
+
+## 6. Decisions
+
+- [ ] 6.1 Record the significant decisions actually made as ADRs, following `adr/README.md`, if there are any

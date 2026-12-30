@@ -1,4 +1,4 @@
-schema: spec-driven-with-adr
+schema: spec-driven
 
 context: |
   Language: English. Write all OpenSpec artifacts (proposals, specs, designs,
@@ -14,5 +14,7 @@ context: |
   lifecycle and put feature logic in separate modules.
 
 rules:
-  adr:
-    - Create one ADR in adr/ at the repository root per significant decision. A change without one needs no ADR; say so in its adr.md.
+  design:
+    - Read the ADRs in force in adr/ and the design.md of open changes first.
+  tasks:
+    - The last task records the significant decisions actually made as ADRs in adr/, if there are any.

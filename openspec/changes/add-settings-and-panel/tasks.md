@@ -17,3 +17,7 @@
 
 - [ ] 4.1 Update `README.md` to describe the plugin
 - [ ] 4.2 Run `npm run build`, `npm run lint` and `npm test`
+
+## 5. Decisions
+
+- [ ] 5.1 Record the significant decisions actually made as ADRs, following `adr/README.md`, if there are any

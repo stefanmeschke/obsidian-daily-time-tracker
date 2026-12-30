@@ -16,3 +16,7 @@
 ## 4. Verify
 
 - [ ] 4.1 Confirm a deliberately failing test fails CI, then remove it
+
+## 5. Decisions
+
+- [ ] 5.1 Record the significant decisions actually made as ADRs, following `adr/README.md`, if there are any
