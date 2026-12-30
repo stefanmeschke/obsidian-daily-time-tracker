@@ -1,13 +1,24 @@
-name: Node.js build
+name: Continuous integration
 
 on:
     push:
         branches: [main]
     pull_request:
+    # the release workflow runs the same checks
+    workflow_call:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    build:
+    # main requires this check by name, do not rename it
+    ci:
         runs-on: ubuntu-latest
+        timeout-minutes: 15
 
         steps:
             - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -27,14 +38,14 @@ jobs:
               with:
                   path: ~/.npm
                   key: ${{ steps.npm-cache.outputs.cache-primary-key }}
-            - run: npm run build --if-present
-            - run: npm run lint
+            - run: mise run build
+            - run: mise run lint
+            - run: mise run lint:selftest
             # Obsidian's sandbox needs user namespaces, which Ubuntu restricts
             - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             # Obsidian needs a display, Xvfb provides a virtual one
-            - run: xvfb-run --auto-servernum npm test
-            - run: openspec validate --all --strict
+            - run: xvfb-run --auto-servernum mise run test
+            - run: mise run release:check
+            - run: mise run spec:validate
               # also report on the specs when an earlier check fails
               if: ${{ !cancelled() }}
-              env:
-                  OPENSPEC_TELEMETRY: '0'
