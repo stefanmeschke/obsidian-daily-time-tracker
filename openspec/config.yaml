@@ -15,4 +15,4 @@ context: |
 
 rules:
   adr:
-    - Every change creates at least one ADR in adr/ at the repository root.
+    - Every change creates one or more ADRs in adr/ at the repository root, one per significant decision.

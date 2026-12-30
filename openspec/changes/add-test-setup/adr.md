@@ -14,3 +14,4 @@
 ## Repository-Level ADRs Created
 
 - adr/0003-test-inside-real-obsidian.md - Test inside a real Obsidian with Vitest
+- adr/0005-prefer-higher-level-tests.md - Prefer integration and end-to-end tests

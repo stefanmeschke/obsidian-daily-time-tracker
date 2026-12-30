@@ -11,6 +11,7 @@
 - adr/0001-build-with-vite.md - reviewed
 - adr/0002-lint-with-oxlint.md - reviewed
 - adr/0003-test-inside-real-obsidian.md - reviewed
+- adr/0005-prefer-higher-level-tests.md - reviewed
 
 ## Repository-Level ADRs Created
 

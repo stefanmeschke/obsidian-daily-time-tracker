@@ -6,11 +6,11 @@
 
 ## Context
 
-Tests are mandatory. Integration and end-to-end tests matter most.
+Tests are mandatory and should run against the real application.
 
 ## Decision
 
-Use Vitest with `obsidian-integration-testing`. Unit tests cover only algorithms and business logic.
+Use Vitest with `obsidian-integration-testing`.
 
 ## Alternatives considered
 
