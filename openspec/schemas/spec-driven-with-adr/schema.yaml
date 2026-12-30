@@ -1,5 +1,5 @@
 # Adapted from https://github.com/intent-driven-dev/openspec-schemas (MIT),
-# commit 866b163. Change: every change records one or more ADRs.
+# commit 866b163. Change: one ADR per significant decision.
 name: spec-driven-with-adr
 version: 1
 description: Default OpenSpec workflow - proposal → specs → design → adr → tasks (ADRs persist at <repo>/adr/)
@@ -268,11 +268,10 @@ artifacts:
       new repository-level ADR file from openspec/changes/<change>/adr.md.
 
 
-      4. Every change records one or more ADRs. The number depends on the
-      change: one ADR per significant decision, never several decisions in one
-      file. If nothing meets the bar in
-      step 2, record the most significant decision the change makes, with the
-      alternatives considered. Do not invent a decision that was not made.
+      4. A change records zero, one or several ADRs, one per significant
+      decision. If nothing meets the bar, do not invent ADRs. The step still
+      completes by writing openspec/changes/<change>/adr.md, which states that
+      no durable architectural decision was introduced.
 
 
       Filename convention: NNNN-kebab-title.md (e.g.,

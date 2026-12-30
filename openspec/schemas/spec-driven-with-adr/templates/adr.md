@@ -19,7 +19,8 @@ If none exist, write `- None: no existing repository-level ADRs were present.` -
 <!-- Reference every durable ADR created for this change.
 Use `- adr/NNNN-kebab-title.md - decision summary`.
 Do not duplicate the ADR's Context, Decision, or Consequences sections here.
-Every change creates one or more, one per significant decision. -->
+Create one per significant decision. If there is none, write:
+`- None: no major durable architectural decisions were introduced by this change.` -->
 
 -
 

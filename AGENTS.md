@@ -271,5 +271,5 @@ this.registerInterval(
 ## Architecture decision records
 
 - ADRs live in `adr/`. Read the ones in force (not superseded) before planning or implementing a change.
-- Every OpenSpec change creates one or more ADRs, one per significant decision.
+- Record one ADR per significant decision. A change can have none.
 - Never edit an ADR that is on `main`. Record a new ADR that supersedes it.
