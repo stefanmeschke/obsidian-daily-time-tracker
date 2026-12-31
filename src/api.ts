@@ -42,6 +42,8 @@ export interface ApiDay {
 	workedMinutes: number;
 	targetMinutes: number;
 	dayOff: boolean;
+	/** Items of the day's note that could not be read. They are not in `entries` or `workedMinutes`. */
+	unreadable: number;
 }
 
 /**
@@ -92,19 +94,18 @@ export function createApi(plugin: DailyTimeTrackerPlugin): PluginApi {
 
 		async getDays(from: string, to: string) {
 			const days = daysBetween(from, to);
-			return Promise.all(
-				days.map(async (day): Promise<ApiDay> => {
-					const { entries, dayOff } = await tracker.readDay(day);
-					return {
-						date: day,
-						entries: entries.map(toEntry),
-						workedMinutes: totalDuration(entries) / MINUTE,
-						targetMinutes:
-							dayTarget(day, plugin.settings, dayOff) / MINUTE,
-						dayOff,
-					};
-				}),
-			);
+			const read = await tracker.readDays(days);
+			return days.map((day, index): ApiDay => {
+				const { entries, dayOff, unreadable } = read[index]!;
+				return {
+					date: day,
+					entries: entries.map(toEntry),
+					workedMinutes: totalDuration(entries) / MINUTE,
+					targetMinutes: dayTarget(day, plugin.settings, dayOff) / MINUTE,
+					dayOff,
+					unreadable,
+				};
+			});
 		},
 
 		async getRunning() {
@@ -115,16 +116,13 @@ export function createApi(plugin: DailyTimeTrackerPlugin): PluginApi {
 		/** In whole minutes, rounded as the panel shows it. */
 		async getBalance() {
 			const { balance } = await tracker.readWorkBalance();
-			return Math.sign(balance) * Math.round(Math.abs(balance) / MINUTE);
+			// `|| 0` turns -0 into 0
+			return Math.sign(balance) * Math.round(Math.abs(balance) / MINUTE) || 0;
 		},
 
 		async start(idOrName: string) {
 			const activity = findActive(activities(), idOrName);
-			const running = await tracker.locateRunning();
-			if (running?.entry.activity === activity.id) {
-				return;
-			}
-			await tracker.start(activity.id);
+			await tracker.startUnlessRunning(activity.id);
 		},
 
 		async stop() {
@@ -132,9 +130,9 @@ export function createApi(plugin: DailyTimeTrackerPlugin): PluginApi {
 		},
 
 		async setDayOff(date: string, off: boolean) {
-			const day = parseDay(date, 'date');
+			const day = parseDay(date, 'day');
 			if (typeof off !== 'boolean') {
-				throw new TrackerError('off must be true or false.');
+				throw new TrackerError('The day off setting must be true or false.');
 			}
 			await tracker.setDayOff(day, off);
 		},
@@ -148,7 +146,7 @@ function parseDay(value: unknown, what: string): Day {
 		!/^\d{4}-\d\d-\d\d$/.test(value) ||
 		dayOf(dayStart(value)) !== value
 	) {
-		throw new TrackerError(`The ${what} must be a date as YYYY-MM-DD.`);
+		throw new TrackerError(`The ${what} must be a real date written as YYYY-MM-DD.`);
 	}
 	return value;
 }

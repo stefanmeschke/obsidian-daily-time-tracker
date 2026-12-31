@@ -13,7 +13,7 @@ Users want to draw their own diagrams of tracked time, for example with Dataview
 The plugin instance has an `api` property, the Obsidian convention (`app.plugins.plugins['daily-time-tracker'].api`), documented in `docs/api.md`. It is a frozen facade, created in `onload`, over the tracker: `version`, `getActivities`, `getDays`, `getRunning`, `getBalance`, `start`, `stop` and `setDayOff`.
 
 - Results are plain objects built on every call (minutes as numbers, times as local ISO text with offset), so a caller cannot change plugin state through them.
-- Reads are asynchronous, so that the implementation can change without breaking callers. No method uses `this`.
+- Reads are asynchronous, so that the implementation can change without breaking callers; only `getActivities`, which reads the settings in memory, is synchronous. No method uses `this`.
 - Scripts are not type checked, so every argument is validated and a failure names the problem. `getDays` reads at most 366 days, as it reads a note per day.
 - Reads never create notes. Writes reuse the tracker operations that the panel and the commands use.
 - `version` is 1 and increases only for a breaking change: removing or renaming a member or field, or changing a meaning or unit. New members and fields are not breaking, and callers ignore fields they do not know.

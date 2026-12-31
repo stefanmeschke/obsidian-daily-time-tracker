@@ -20,11 +20,12 @@ The API is stable: `version` increases only when a change breaks existing caller
 | `getRunning()` | A promise of the running `Entry`, or `null`. |
 | `getBalance()` | A promise of the balance in whole minutes, the figure of the panel: worked time minus target from Monday four weeks ago up to yesterday. See the README for what it counts. |
 
-A `Day` is `{ date, entries, workedMinutes, targetMinutes, dayOff }`:
+A `Day` is `{ date, entries, workedMinutes, targetMinutes, dayOff, unreadable }`:
 
 - `entries` are the entries that start on the day, in order of their start.
 - `workedMinutes` counts finished entries only.
 - `targetMinutes` is 0 on a day off and on a day that is no working day. It can have a fraction, for example 40 hours on 6 days.
+- `unreadable` is the number of items in the note's `time-entries` that could not be read. They are in neither `entries` nor `workedMinutes`, so a day with `unreadable` above 0 may show too little.
 - `dayOff` is `true` if the daily note marks the day as off. A day without a note has no entries, is not a day off and has the target of its weekday.
 
 An `Entry` is `{ activityId, activityName, start, end, minutes }`:
@@ -44,7 +45,7 @@ There is no way to create, change or delete single entries. Use the panel for th
 
 ## Examples
 
-Both examples need the Dataview plugin with JavaScript queries enabled, and draw the diagram with Mermaid. They take the date from the name of the note, so they assume that your daily notes are named `YYYY-MM-DD` and your weekly notes `YYYY-Www`, for example `2026-W25`. Dataview does not redraw when your tracking changes: reopen the note to update the diagram.
+Both examples need the Dataview plugin with JavaScript queries enabled, and draw the diagram with Mermaid. They take the date from the name of the note, so they assume that your daily notes are named `YYYY-MM-DD` and your weekly notes `YYYY-Www`, for example `2026-W25`. The week example needs a Mermaid with `xychart-beta`, which Obsidian 1.16.2 has. The API is missing (`undefined`) until the plugin has loaded, so the examples check for it. Dataview does not redraw when your tracking changes: reopen the note to update the diagram.
 
 ### Day
 
@@ -52,13 +53,16 @@ Put this in a daily note. It draws the finished entries of the day as a timeline
 
 ````markdown
 ```dataviewjs
-const api = app.plugins.plugins['daily-time-tracker'].api;
+const api = app.plugins.plugins['daily-time-tracker']?.api;
+if (!api) {
+	return dv.paragraph('Daily Time Tracker is not enabled.');
+}
 const date = dv.current().file.name;
 const [day] = await api.getDays(date, date);
 const tasks = day.entries
 	.filter((entry) => entry.end !== null)
 	.map((entry) => {
-		const name = entry.activityName.replace(/[:#;,]/g, ' ');
+		const name = entry.activityName.replace(/[:#;,%]/g, ' ').trim() || 'Activity';
 		const start = entry.start.slice(0, 16).replace('T', ' ');
 		const end = entry.end.slice(0, 16).replace('T', ' ');
 		return `\t${name} :${start}, ${end}`;
@@ -87,9 +91,16 @@ Put this in a weekly note. It draws the hours worked on each day as bars and the
 
 ````markdown
 ```dataviewjs
-const api = app.plugins.plugins['daily-time-tracker'].api;
+const api = app.plugins.plugins['daily-time-tracker']?.api;
+if (!api) {
+	return dv.paragraph('Daily Time Tracker is not enabled.');
+}
 const name = dv.current().file.name;
-const [year, week] = name.match(/^(\d{4})-W(\d\d)$/).slice(1).map(Number);
+const match = name.match(/^(\d{4})-W(\d\d)$/);
+if (!match) {
+	return dv.paragraph('The note name must look like 2026-W25.');
+}
+const [year, week] = match.slice(1).map(Number);
 const dayMs = 24 * 60 * 60 * 1000;
 const january4 = new Date(Date.UTC(year, 0, 4));
 const monday = new Date(

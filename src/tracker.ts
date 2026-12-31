@@ -109,6 +109,14 @@ export class Tracker {
 		return this.readFile(await this.notes.find(day));
 	}
 
+	/** Like `readDay` for each day, with one read of the Daily notes settings. */
+	async readDays(days: readonly Day[]): Promise<DayEntries[]> {
+		const paths = await this.notes.paths(days);
+		return paths.map((path) =>
+			this.readFile(this.app.vault.getFileByPath(path)),
+		);
+	}
+
 	private readFile(file: TFile | null): DayEntries {
 		if (!file) {
 			return { file, dayOff: false, entries: [], unreadable: 0 };
@@ -221,24 +229,45 @@ export class Tracker {
 	/** Ends the running entry, if any, and starts the activity now. */
 	start(activityId: string, now = Date.now()): Promise<void> {
 		return this.enqueue(async () => {
-			const known = this.host
-				.activities()
-				.some(({ id, archived }) => id === activityId && !archived);
-			if (!known) {
-				throw new TrackerError('This activity does not exist.');
-			}
-
-			const running = await this.locate(now);
-			if (running) {
-				await this.end(running, now);
-			}
-			const start = floorToMinute(now);
-			const day = dayOf(start);
-			await this.change(await this.noteFor(day), (list) =>
-				list.push(serializeEntry({ activity: activityId, start })),
-			);
-			await this.host.setRunningDay(day);
+			await this.begin(activityId, now);
 		});
+	}
+
+	/**
+	 * Like `start`, but changes nothing if the activity is already running.
+	 * Returns whether it started. The check and the start are one queue entry,
+	 * so quick calls cannot end an entry that they just started.
+	 */
+	startUnlessRunning(activityId: string, now = Date.now()): Promise<boolean> {
+		return this.enqueue(() => this.begin(activityId, now, true));
+	}
+
+	private async begin(
+		activityId: string,
+		now: number,
+		unlessRunning = false,
+	): Promise<boolean> {
+		const known = this.host
+			.activities()
+			.some(({ id, archived }) => id === activityId && !archived);
+		if (!known) {
+			throw new TrackerError('This activity does not exist.');
+		}
+
+		const running = await this.locate(now);
+		if (unlessRunning && running?.entry.activity === activityId) {
+			return false;
+		}
+		if (running) {
+			await this.end(running, now);
+		}
+		const start = floorToMinute(now);
+		const day = dayOf(start);
+		await this.change(await this.noteFor(day), (list) =>
+			list.push(serializeEntry({ activity: activityId, start })),
+		);
+		await this.host.setRunningDay(day);
+		return true;
 	}
 
 	/** Ends the running entry now. Returns `false` if nothing was running. */

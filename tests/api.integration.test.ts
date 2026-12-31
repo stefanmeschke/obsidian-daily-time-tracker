@@ -16,6 +16,7 @@ import {
 	seedActivities as seedActivityIds,
 	seedDay,
 	vaultFiles,
+	writeNote,
 } from './notes';
 import { type InternalApp, pluginId, resetPlugin, vaultPath } from './plugin';
 
@@ -241,9 +242,21 @@ describe('read days', () => {
 			workedMinutes: 90,
 			targetMinutes: 0,
 			dayOff: true,
+			unreadable: 0,
 		});
 		expect(working).toMatchObject({ workedMinutes: 0, targetMinutes: 480, dayOff: false });
 		expect(weekend).toMatchObject({ date: '2026-06-20', targetMinutes: 0, dayOff: false });
+	});
+
+	test('counts the items of a note that cannot be read', async () => {
+		await seedActivities('Work');
+		await writeNote(
+			'2026-06-15.md',
+			'---\ntime-entries:\n  - activity: x\n    start: nonsense\n---\n',
+		);
+		await expect
+			.poll(async () => (await days('2026-06-15', '2026-06-15'))[0]?.unreadable)
+			.toBe(1);
 	});
 
 	test('names an unknown activity', async () => {
@@ -260,16 +273,16 @@ describe('read days', () => {
 
 	test('fails with a message for an invalid range', async () => {
 		expect(await failure('getDays', '15.06.2026', '2026-06-16')).toBe(
-			'The start date must be a date as YYYY-MM-DD.',
+			'The start date must be a real date written as YYYY-MM-DD.',
 		);
 		expect(await failure('getDays', '2026-06-15', '2026-02-30')).toBe(
-			'The end date must be a date as YYYY-MM-DD.',
+			'The end date must be a real date written as YYYY-MM-DD.',
 		);
 		expect(await failure('getDays', 20260615, '2026-06-16')).toBe(
-			'The start date must be a date as YYYY-MM-DD.',
+			'The start date must be a real date written as YYYY-MM-DD.',
 		);
 		expect(await failure('getDays', undefined, undefined)).toBe(
-			'The start date must be a date as YYYY-MM-DD.',
+			'The start date must be a real date written as YYYY-MM-DD.',
 		);
 		expect(await failure('getDays', '2026-06-16', '2026-06-15')).toBe(
 			'The end date is before the start date.',
@@ -353,6 +366,37 @@ describe('read status', () => {
 	});
 });
 
+describe('balance rounding', () => {
+	test('returns 0, not -0, for a deficit below half a minute', async () => {
+		await seedActivities('Work');
+		await seedIndexed('2026-06-12', [], { dayOff: true });
+		await evalInObsidian({
+			input: { pluginId },
+			callback: async ({ app, pluginId }) => {
+				const plugin = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{
+									saveTarget(target: {
+										weeklyHours: number;
+										workingDays: number[];
+									}): Promise<void>;
+								}
+							>;
+						};
+					}
+				).plugins.plugins[pluginId]!;
+				await plugin.saveTarget({ weeklyHours: 0.001, workingDays: [5, 6, 7] });
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect.poll(async () => Object.is(await value('getBalance'), 0)).toBe(true);
+	});
+});
+
 describe('control tracking', () => {
 	test('starts an activity by name and by id and stops it', async () => {
 		const { Work: work, Support: support } = await seedActivities('Work', 'Support');
@@ -373,6 +417,32 @@ describe('control tracking', () => {
 			activity: support,
 			start: stamp('2026-06-15T15:00'),
 		});
+	});
+
+	test('starts the same activity once when calls come at the same time', async () => {
+		const { Work: work } = await seedActivities('Work');
+
+		await evalInObsidian({
+			input: { pluginId },
+			callback: async ({ app, pluginId }) => {
+				const { api } = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{ api: { start(name: string): Promise<void> } }
+							>;
+						};
+					}
+				).plugins.plugins[pluginId]!;
+				await Promise.all([api.start('Work'), api.start('Work'), api.start('work')]);
+			},
+			vaultPath: vaultPath(),
+		});
+
+		expect(await noteEntries(`${frozenToday}.md`)).toEqual([
+			{ activity: work, start: stamp('2026-06-15T12:00') },
+		]);
 	});
 
 	test('ends the running entry when another activity starts', async () => {
@@ -431,10 +501,10 @@ describe('control tracking', () => {
 
 	test('fails for a malformed day off request and changes nothing', async () => {
 		expect(await failure('setDayOff', '16.06.2026', true)).toBe(
-			'The date must be a date as YYYY-MM-DD.',
+			'The day must be a real date written as YYYY-MM-DD.',
 		);
 		expect(await failure('setDayOff', '2026-06-16', 'yes')).toBe(
-			'off must be true or false.',
+			'The day off setting must be true or false.',
 		);
 		expect(await vaultFiles()).toEqual([]);
 	});
@@ -510,6 +580,15 @@ describe('document the API', () => {
 		const result = await runExample(day!.code, frozenToday);
 
 		expect(result).toEqual({ output: ['No finished entries.'], parsed: false });
+	});
+
+	test('says so instead of failing when the week note has another name', async () => {
+		const [, week] = await examples();
+
+		expect(await runExample(week!.code, 'Weekly')).toEqual({
+			output: ['The note name must look like 2026-W25.'],
+			parsed: false,
+		});
 	});
 
 	test('draws a diagram of the week that Mermaid parses', async () => {
