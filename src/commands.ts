@@ -52,12 +52,9 @@ function startTracking(plugin: DailyTimeTrackerPlugin) {
 }
 
 async function start({ tracker }: DailyTimeTrackerPlugin, activity: Activity) {
-	const running = await tracker.locateRunning();
-	if (running?.entry.activity === activity.id) {
+	if (!(await tracker.startUnlessRunning(activity.id))) {
 		new Notice(`${activity.name} is already running.`);
-		return;
 	}
-	await tracker.start(activity.id);
 }
 
 async function toggleDayOff({ tracker }: DailyTimeTrackerPlugin, day: string) {
