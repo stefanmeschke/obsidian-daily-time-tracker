@@ -1,6 +1,7 @@
 import { Events, Plugin } from 'obsidian';
 import type { Activity } from './activities';
 import { DEFAULT_TARGET, isValidTarget, type Target, type Weekday } from './balance';
+import { registerCommands } from './commands';
 import type { Day } from './entries';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import { Tracker } from './tracker';
@@ -23,6 +24,7 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 		});
 		this.addSettingTab(new SettingsTab(this.app, this));
 		registerPanel(this);
+		registerCommands(this);
 	}
 
 	async onExternalSettingsChange() {

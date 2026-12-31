@@ -36,6 +36,14 @@ const DAY_OFF_KEY = 'day-off';
 /** A failure with a reason that can be shown to the user as it is. */
 export class TrackerError extends Error {}
 
+/** The text to show the user for a failed action. */
+export function messageOf(error: unknown): string {
+	if (error instanceof TrackerError) {
+		return error.message;
+	}
+	return `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
+}
+
 /** What the tracker needs from the plugin. */
 export interface TrackerHost {
 	activities(): readonly Activity[];
