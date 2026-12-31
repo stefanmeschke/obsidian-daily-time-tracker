@@ -21,11 +21,35 @@ const WEEKDAY_NAMES = [
 ];
 
 export class SettingsTab extends PluginSettingTab {
+	/** What the controls show, to leave them alone when nothing changed. */
+	private shown?: string;
+
 	constructor(
 		app: App,
 		private readonly plugin: DailyTimeTrackerPlugin,
 	) {
 		super(app, plugin);
+	}
+
+	/**
+	 * Obsidian calls this after every `data.json` write that it takes for an
+	 * external change, also for our own when saves come quickly. Drawing the
+	 * same settings again would replace the controls under the user's hands.
+	 */
+	override update() {
+		if (this.snapshot() !== this.shown) {
+			this.remember();
+			super.update();
+		}
+	}
+
+	private snapshot() {
+		const { activities, weeklyHours, workingDays } = this.plugin.settings;
+		return JSON.stringify({ activities, weeklyHours, workingDays });
+	}
+
+	private remember() {
+		this.shown = this.snapshot();
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
@@ -131,7 +155,14 @@ export class SettingsTab extends PluginSettingTab {
 
 	private async saveTarget(change: Partial<Target>) {
 		const { weeklyHours, workingDays } = this.plugin.settings;
-		await this.plugin.saveTarget({ weeklyHours, workingDays, ...change });
+		const saving = this.plugin.saveTarget({
+			weeklyHours,
+			workingDays,
+			...change,
+		});
+		// the plugin has the new target by now, and the controls already show it
+		this.remember();
+		await saving;
 	}
 
 	/** Asks for a name to add an activity, or to rename the given one. */

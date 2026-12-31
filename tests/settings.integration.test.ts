@@ -338,6 +338,49 @@ describe('set the target', () => {
 		expect(await targetsInHours()).toEqual([8, 8, 8, 8, 8, 0, 0]);
 	});
 
+	test('shows a change from another device in the open tab', async () => {
+		await evalInObsidian({
+			input: { pluginId },
+			callback: async ({ app, pluginId }) => {
+				const plugin = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{
+									saveData(data: unknown): Promise<void>;
+									onExternalSettingsChange(): Promise<void>;
+								}
+							>;
+						};
+					}
+				).plugins.plugins[pluginId];
+				await plugin?.saveData({
+					weeklyHours: 20,
+					workingDays: [1, 2],
+					activities: [],
+				});
+				await plugin?.onExternalSettingsChange();
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect
+			.poll(() =>
+				evalInObsidian({
+					callback: () =>
+						Array.from(
+							activeDocument.querySelectorAll<HTMLInputElement>(
+								'.modal input[type="text"]',
+							),
+							(input) => input.value,
+						),
+					vaultPath: vaultPath(),
+				}),
+			)
+			.toContain('20');
+	});
+
 	test('adds a working day in order', async () => {
 		await toggleDay('Saturday');
 

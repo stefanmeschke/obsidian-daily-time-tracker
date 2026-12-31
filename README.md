@@ -13,6 +13,10 @@ An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. 
     - Set the weekly hours and the working days in **Settings → Daily Time Tracker → Work balance**, by default 40 hours from Monday to Friday. The weekly hours are divided equally among the working days; other days have a target of 0. A change applies to past weeks too. Invalid input (negative or non-numeric hours, no working day) is not saved.
     - Select **Mark as day off** in the panel for the shown day, for example a holiday or a sick day. Its target is 0, and time worked on it counts as overtime. **Unmark day off** removes the mark. Marking creates the daily note if it is missing.
     - The balance is worked time minus target from Monday four weeks ago up to yesterday, so today does not change it. Days before the first day with an entry or a day-off mark do not count, so that the first weeks do not show a deficit. Unmarked days without entries count as missing time until they leave the period. If a note of the period cannot be read, the panel says so, because that day then counts as missing time. Older weeks, a running total, half days and public holidays are not covered.
+- **Commands:** run them from the command palette, bind hotkeys or add them to the mobile toolbar. They are always listed and show a notice when there is nothing to do.
+    - **Daily Time Tracker: Start tracking** starts the only activity, or lets you pick one if there are several. Starting the running activity changes nothing. Starting another one ends the running entry, as in the panel.
+    - **Daily Time Tracker: Stop tracking** ends the running entry.
+    - **Daily Time Tracker: Toggle day off** asks for a date, today at first, and marks that day as off or removes the mark. It handles one day per run.
 - **No background work:** the panel has no ticking timer. It only shows the start of the running entry and redraws when entries or activities change, or when you return to it on a new day.
 
 ## Daily notes

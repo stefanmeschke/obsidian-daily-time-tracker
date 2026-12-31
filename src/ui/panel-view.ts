@@ -12,7 +12,7 @@ import {
 	totalDuration,
 } from '../entries';
 import type DailyTimeTrackerPlugin from '../main';
-import { TrackerError, type WorkBalance } from '../tracker';
+import { messageOf, type WorkBalance } from '../tracker';
 import { EntryModal } from './entry-modal';
 
 export const PANEL_VIEW_TYPE = 'daily-time-tracker-panel';
@@ -381,11 +381,4 @@ export class PanelView extends ItemView {
 			new Notice(messageOf(error));
 		}
 	}
-}
-
-function messageOf(error: unknown): string {
-	if (error instanceof TrackerError) {
-		return error.message;
-	}
-	return `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
 }
