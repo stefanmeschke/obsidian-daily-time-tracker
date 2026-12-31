@@ -2,8 +2,8 @@
 
 ## 1. Entry logic
 
-- [ ] 1.1 Add `src/entries.ts` to parse, serialize, total and validate entries (order, overlap, future start, unreadable items); verify with unit tests
-- [ ] 1.2 Add the split at midnight, including several days and daylight saving, and the same-minute discard; verify with unit tests under `TZ=Europe/Berlin`
+- [x] 1.1 Add `src/entries.ts` to parse, serialize, total and validate entries (order, overlap, future start, unreadable items); verify with unit tests
+- [x] 1.2 Add the split at midnight, including several days and daylight saving, and the same-minute discard; verify with unit tests under `TZ=Europe/Berlin`
 
 ## 2. Activities
 
