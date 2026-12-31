@@ -39,6 +39,42 @@ export function nextDayStart(time: number): number {
 	).getTime();
 }
 
+/** The day `count` days after the day, or before it if negative. */
+export function addDays(day: Day, count: number): Day {
+	const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+	return dayOf(new Date(year, month - 1, date + count).getTime());
+}
+
+/** Local time of day as `HH:mm`. */
+export function formatTime(time: number): string {
+	const date = new Date(time);
+	return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * The time on the day for `HH:mm`, or `undefined` if the text is not a time.
+ * With `endOfDay`, 00:00 means the midnight that ends the day.
+ */
+export function timeOnDay(
+	day: Day,
+	text: string,
+	endOfDay = false,
+): number | undefined {
+	const match = /^(\d\d):(\d\d)$/.exec(text);
+	const hours = Number(match?.[1]);
+	const minutes = Number(match?.[2]);
+	if (!match || hours > 23 || minutes > 59) {
+		return undefined;
+	}
+	const start = dayStart(day);
+	if (endOfDay && hours === 0 && minutes === 0) {
+		return nextDayStart(start);
+	}
+	const date = new Date(start);
+	date.setHours(hours, minutes);
+	return date.getTime();
+}
+
 export function floorToMinute(time: number): number {
 	return Math.floor(time / MINUTE) * MINUTE;
 }

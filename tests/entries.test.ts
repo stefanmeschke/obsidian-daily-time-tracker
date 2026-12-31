@@ -1,15 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import {
 	type Entry,
+	addDays,
 	dayOf,
 	dayStart,
 	formatDuration,
+	formatTime,
 	formatTimestamp,
 	parseEntries,
 	parseEntry,
 	parseTimestamp,
 	serializeEntry,
 	splitAtMidnight,
+	timeOnDay,
 	totalDuration,
 	validateEntry,
 } from '../src/entries';
@@ -236,4 +239,35 @@ describe('validateEntry', () => {
 		).toBe('A running entry cannot start in the future.');
 		expect(validateEntry(entry('2026-12-30T12:00+01:00'), [], now)).toBeUndefined();
 	});
+});
+
+describe('days and times of day', () => {
+	test('adds days across months and daylight saving', () => {
+		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+		expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+		expect(addDays('2026-03-28', 2)).toBe('2026-03-30');
+	});
+
+	test('reads a time of day on a day', () => {
+		const time = timeOnDay('2026-12-30', '09:05');
+
+		expect(time).toBe(at('2026-12-30T09:05+01:00'));
+		expect(formatTime(time ?? 0)).toBe('09:05');
+	});
+
+	test('reads 00:00 as the start or, for an end, as the end of the day', () => {
+		expect(timeOnDay('2026-12-30', '00:00')).toBe(
+			at('2026-12-30T00:00+01:00'),
+		);
+		expect(timeOnDay('2026-12-30', '00:00', true)).toBe(
+			at('2026-12-31T00:00+01:00'),
+		);
+	});
+
+	test.each(['', '9:00', '24:00', '09:60', 'ab:cd'])(
+		'rejects the time "%s"',
+		(text) => {
+			expect(timeOnDay('2026-12-30', text)).toBeUndefined();
+		},
+	);
 });

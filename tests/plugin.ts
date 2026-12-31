@@ -28,11 +28,6 @@ export async function resetPlugin() {
 				?.click();
 			(app as unknown as InternalApp).setting.close();
 			app.workspace.detachLeavesOfType('daily-time-tracker-panel');
-			document
-				.querySelectorAll<HTMLElement>(
-					'.modal:has(.daily-time-tracker-entry-form) .modal-header-button',
-				)
-				.forEach((button) => button.click());
 		},
 		vaultPath: vaultPath(),
 	});

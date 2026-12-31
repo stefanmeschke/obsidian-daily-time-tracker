@@ -1,11 +1,11 @@
-import type { Plugin } from 'obsidian';
+import type DailyTimeTrackerPlugin from '../main';
 import { PANEL_VIEW_TYPE, PanelView } from './panel-view';
 
 /** Registers the panel view and the ways to open it. */
-export function registerPanel(plugin: Plugin) {
+export function registerPanel(plugin: DailyTimeTrackerPlugin) {
 	const openPanel = createOpenPanel(plugin);
 
-	plugin.registerView(PANEL_VIEW_TYPE, (leaf) => new PanelView(leaf));
+	plugin.registerView(PANEL_VIEW_TYPE, (leaf) => new PanelView(leaf, plugin));
 	plugin.addCommand({
 		id: 'open-panel',
 		name: 'Open panel',
@@ -14,7 +14,7 @@ export function registerPanel(plugin: Plugin) {
 	plugin.addRibbonIcon('clock', 'Open time tracker', openPanel);
 }
 
-function createOpenPanel({ app: { workspace } }: Plugin) {
+function createOpenPanel({ app: { workspace } }: DailyTimeTrackerPlugin) {
 	// A second call while the panel is still being created would add another.
 	let opening: Promise<unknown> | undefined;
 

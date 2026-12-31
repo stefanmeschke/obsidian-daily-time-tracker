@@ -1,5 +1,6 @@
 /** Helpers for the integration tests that work with daily notes and the tracker. */
 import { evalInObsidian } from 'obsidian-integration-testing';
+import { type Entry, formatTimestamp } from '../src/entries';
 import type DailyTimeTrackerPlugin from '../src/main';
 import { pluginId, vaultPath } from './plugin';
 
@@ -224,4 +225,14 @@ export function readDay(day: string) {
 		},
 		vaultPath: vaultPath(),
 	});
+}
+
+/** Writes the daily note of the day with these entries and no other content. */
+export function seedDay(day: string, entries: readonly Entry[]) {
+	const lines = entries.flatMap(({ activity, start, end }) => [
+		`  - activity: ${activity}`,
+		`    start: ${formatTimestamp(start)}`,
+		...(end === undefined ? [] : [`    end: ${formatTimestamp(end)}`]),
+	]);
+	return writeNote(`${day}.md`, `---\ntime-entries:\n${lines.join('\n')}\n---\n`);
 }

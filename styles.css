@@ -1,3 +1,83 @@
 .daily-time-tracker-error {
 	color: var(--text-error);
 }
+
+.daily-time-tracker-panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+	/* a narrow mobile sidebar must not scroll sideways */
+	overflow-x: hidden;
+}
+
+.daily-time-tracker-panel h4,
+.daily-time-tracker-panel p {
+	margin: 0;
+}
+
+.daily-time-tracker-running {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	font-weight: var(--font-semibold);
+}
+
+.daily-time-tracker-start,
+.daily-time-tracker-day {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+
+.daily-time-tracker-day input[type='date'] {
+	flex: 1 1 8em;
+	min-width: 0;
+}
+
+.daily-time-tracker-entries {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.daily-time-tracker-entries li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--size-4-2);
+}
+
+.daily-time-tracker-entry-name {
+	flex: 1 1 100%;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-weight: var(--font-medium);
+}
+
+.daily-time-tracker-entry-time,
+.daily-time-tracker-entry-duration {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.daily-time-tracker-entry-duration {
+	flex: 1;
+}
+
+.daily-time-tracker-total {
+	font-weight: var(--font-semibold);
+}
+
+.daily-time-tracker-start button {
+	max-width: 100%;
+	height: auto;
+	min-height: var(--input-height);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

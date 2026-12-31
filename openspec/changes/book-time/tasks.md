@@ -16,10 +16,10 @@
 
 ## 4. Panel
 
-- [ ] 4.1 Replace the placeholder with start and stop actions, running entry, day picker, entry list and total; verify with integration tests for "Start and stop from the panel", "Show a day" and "Old entries", and remove the placeholder test
-- [ ] 4.2 Add the dialog to add, change and delete entries with validation; verify with integration tests for "Edit entries" and "Reject invalid edits"
-- [ ] 4.3 Re-render only on the events in design.md and handle the new day; verify with integration tests for "Update only on changes"
-- [ ] 4.4 Make the panel usable on a narrow mobile sidebar in `styles.css`; verify with `app.emulateMobile(true)` in an integration run
+- [x] 4.1 Replace the placeholder with start and stop actions, running entry, day picker, entry list and total; verify with integration tests for "Start and stop from the panel", "Show a day" and "Old entries", and remove the placeholder test
+- [x] 4.2 Add the dialog to add, change and delete entries with validation; verify with integration tests for "Edit entries" and "Reject invalid edits"
+- [x] 4.3 Re-render only on the events in design.md and handle the new day; verify with integration tests for "Update only on changes"
+- [x] 4.4 Make the panel usable on a narrow mobile sidebar in `styles.css`; verify with `app.emulateMobile(true)` in an integration run
 - [ ] 4.5 Update README with tracking and the note format; verify the text matches the behavior
 
 ## 5. Wrap-up
