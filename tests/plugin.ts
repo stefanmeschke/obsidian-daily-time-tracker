@@ -19,7 +19,11 @@ export const vaultPath = () => getTemporaryVault().path;
 /** Closes all UI of an earlier test and restarts the plugin without data. */
 export async function resetPlugin() {
 	await evalInObsidian({
-		callback: ({ app }) => {
+		callback: async ({ app, lib }) => {
+			// a suggest picker left open by a command
+			if (document.querySelector('.prompt')) {
+				await lib.pressKey({ key: 'Escape' });
+			}
 			// a name dialog left open on top of the settings
 			document
 				.querySelector<HTMLElement>(

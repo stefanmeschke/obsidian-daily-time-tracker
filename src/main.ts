@@ -13,6 +13,9 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 	tracker!: Tracker;
 	/** Triggers `change` when the activities, the target or the running entry changed. */
 	readonly changes = new Events();
+	/** How many saves have started, and how many are still writing. */
+	private saves = 0;
+	private saving = 0;
 
 	async onload() {
 		await this.loadSettings();
@@ -27,9 +30,22 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 		registerCommands(this);
 	}
 
+	/**
+	 * Obsidian also reports our own saves as external changes when they come
+	 * quickly, and then a read can see the file before our latest save. That
+	 * read is dropped, as it would undo the newer settings.
+	 */
 	async onExternalSettingsChange() {
-		await this.loadSettings();
-		this.changes.trigger('change');
+		const savesBefore = this.saves;
+		const stored = await this.loadData();
+		if (this.saving > 0 || this.saves !== savesBefore) {
+			return;
+		}
+		const before = JSON.stringify(this.settings);
+		this.useStored(stored as Partial<Settings> | null);
+		if (JSON.stringify(this.settings) !== before) {
+			this.changes.trigger('change');
+		}
 	}
 
 	async saveActivities(activities: Activity[]) {
@@ -52,12 +68,21 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 
 	private async save(settings: Settings) {
 		this.settings = settings;
-		await this.saveData(this.settings);
+		this.saves++;
+		this.saving++;
+		try {
+			await this.saveData(this.settings);
+		} finally {
+			this.saving--;
+		}
 		this.changes.trigger('change');
 	}
 
 	private async loadSettings() {
-		const stored = (await this.loadData()) as Partial<Settings> | null;
+		this.useStored((await this.loadData()) as Partial<Settings> | null);
+	}
+
+	private useStored(stored: Partial<Settings> | null) {
 		const target = {
 			weeklyHours: stored?.weeklyHours as number,
 			workingDays: stored?.workingDays as Weekday[],
