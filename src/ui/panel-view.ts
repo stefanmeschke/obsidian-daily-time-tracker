@@ -1,5 +1,6 @@
 import { ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
 import { activeActivities } from '../activities';
+import { BALANCE_WEEKS, formatBalance, periodDays } from '../balance';
 import {
 	type Day,
 	type Entry,
@@ -11,7 +12,7 @@ import {
 	totalDuration,
 } from '../entries';
 import type DailyTimeTrackerPlugin from '../main';
-import { TrackerError } from '../tracker';
+import { TrackerError, type WorkBalance } from '../tracker';
 import { EntryModal } from './entry-modal';
 
 export const PANEL_VIEW_TYPE = 'daily-time-tracker-panel';
@@ -100,18 +101,25 @@ export class PanelView extends ItemView {
 		const drawNumber = ++this.drawCount;
 		const today = dayOf(Date.now());
 		const day = this.pickedDay ?? today;
-		const [dayEntries, running, dayPath] = await Promise.all([
-			tracker.readDay(day),
-			tracker.readRunning(),
-			tracker.notePath(day),
-		]);
+		const [dayEntries, running, dayPath, workBalance, periodPaths] =
+			await Promise.all([
+				tracker.readDay(day),
+				tracker.readRunning(),
+				tracker.notePath(day),
+				tracker.readWorkBalance(today),
+				tracker.notePaths(periodDays(today)),
+			]);
 		const runningPath = running && (await tracker.notePath(running.day));
 		if (drawNumber !== this.drawCount) {
 			return;
 		}
 
 		this.drawnToday = today;
-		this.shownPaths = new Set([dayPath, ...(runningPath ? [runningPath] : [])]);
+		this.shownPaths = new Set([
+			dayPath,
+			...periodPaths,
+			...(runningPath ? [runningPath] : []),
+		]);
 		const names = new Map(
 			settings.activities.map(({ id, name }) => [id, name]),
 		);
@@ -161,6 +169,37 @@ export class PanelView extends ItemView {
 
 		this.drawDayPicker(day, today);
 		this.drawEntries(day, dayEntries.entries, nameOf);
+		this.drawDayOff(day, dayEntries.dayOff);
+		this.drawBalance(workBalance);
+	}
+
+	private drawDayOff(day: Day, off: boolean) {
+		const dayOffEl = this.contentEl.createDiv({
+			cls: 'daily-time-tracker-day-off',
+		});
+		if (off) {
+			dayOffEl.createSpan({ text: 'Day off' });
+		}
+		dayOffEl
+			.createEl('button', { text: off ? 'Unmark day off' : 'Mark as day off' })
+			.addEventListener(
+				'click',
+				() => void this.run(() => this.plugin.tracker.setDayOff(day, !off)),
+			);
+	}
+
+	private drawBalance({ week, balance }: WorkBalance) {
+		const balanceEl = this.contentEl.createDiv({
+			cls: 'daily-time-tracker-balance',
+		});
+		balanceEl.createDiv({
+			text: `This week: ${formatDuration(week.worked)} of ${formatDuration(week.target)}`,
+			cls: 'daily-time-tracker-week',
+		});
+		balanceEl.createDiv({
+			text: `Balance of ${BALANCE_WEEKS} weeks: ${formatBalance(balance)}`,
+			cls: 'daily-time-tracker-balance-value',
+		});
 	}
 
 	private drawDayPicker(day: Day, today: Day) {

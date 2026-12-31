@@ -81,3 +81,19 @@
 	white-space: normal;
 	overflow-wrap: anywhere;
 }
+
+.daily-time-tracker-day-off {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	font-weight: var(--font-semibold);
+}
+
+.daily-time-tracker-balance {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	font-weight: var(--font-semibold);
+}
