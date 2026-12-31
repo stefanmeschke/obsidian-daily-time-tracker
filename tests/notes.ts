@@ -5,7 +5,7 @@ import type DailyTimeTrackerPlugin from '../src/main';
 import { pluginId, vaultPath } from './plugin';
 
 /** The plugin instance, as far as the tests use it. */
-type Plugin = Pick<DailyTimeTrackerPlugin, 'settings' | 'tracker' | 'saveActivities'> & {
+type Plugin = Pick<DailyTimeTrackerPlugin, 'settings' | 'tracker' | 'saveActivities' | 'saveTarget'> & {
 	saveData(data: unknown): Promise<void>;
 };
 
@@ -182,6 +182,32 @@ export function runningDay() {
 	});
 }
 
+/** The targets of the days in milliseconds, from the settings and the day-off marks. */
+export function dayTargets(days: readonly string[]) {
+	return evalInObsidian({
+		input: { pluginId, days },
+		callback: async ({ app, pluginId, days }) => {
+			const { tracker } = (app as unknown as AppWithPlugins).plugins
+				.plugins[pluginId] as Plugin;
+			return Promise.all(days.map((day) => tracker.readDayTarget(day)));
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+/** The week total and balance that the tracker reads from the notes. */
+export function readWorkBalance() {
+	return evalInObsidian({
+		input: { pluginId },
+		callback: ({ app, pluginId }) => {
+			const { tracker } = (app as unknown as AppWithPlugins).plugins
+				.plugins[pluginId] as Plugin;
+			return tracker.readWorkBalance();
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
 export type Outcome<T> = { value: T } | { error: string };
 
 /** Calls a method of the tracker and returns its result or its error message. */
@@ -192,7 +218,8 @@ export function track<T = unknown>(
 		| 'locateRunning'
 		| 'addEntry'
 		| 'updateEntry'
-		| 'deleteEntry',
+		| 'deleteEntry'
+		| 'setDayOff',
 	...args: unknown[]
 ) {
 	return evalInObsidian({
@@ -227,14 +254,22 @@ export function readDay(day: string) {
 	});
 }
 
-/** Writes the daily note of the day with these entries and no other content. */
-export function seedDay(day: string, entries: readonly Entry[]) {
+/** Writes the daily note of the day with these entries, marked as off if asked, and no other content. */
+export function seedDay(
+	day: string,
+	entries: readonly Entry[],
+	{ dayOff = false }: { dayOff?: boolean } = {},
+) {
 	const lines = entries.flatMap(({ activity, start, end }) => [
 		`  - activity: ${activity}`,
 		`    start: ${formatTimestamp(start)}`,
 		...(end === undefined ? [] : [`    end: ${formatTimestamp(end)}`]),
 	]);
-	return writeNote(`${day}.md`, `---\ntime-entries:\n${lines.join('\n')}\n---\n`);
+	const off = dayOff ? 'day-off: true\n' : '';
+	return writeNote(
+		`${day}.md`,
+		`---\n${off}time-entries:\n${lines.join('\n')}\n---\n`,
+	);
 }
 
 /** The clock of the app in the tests that depend on today's date. */

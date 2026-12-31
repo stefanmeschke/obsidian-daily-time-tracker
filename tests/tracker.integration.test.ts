@@ -451,6 +451,50 @@ describe('keep entries the plugin cannot read', () => {
 	});
 });
 
+describe('mark a day off in the daily note', () => {
+	test('creates the note with the property and keeps the entries', async () => {
+		expect(await track('setDayOff', march4, true)).toEqual({ value: null });
+
+		expect(await noteProperties(`${march4}.md`)).toEqual({ 'day-off': true });
+		await track('addEntry', march4, {
+			activity: work,
+			start: at(march4, '09:00'),
+			end: at(march4, '10:00'),
+		});
+		expect(await noteProperties(`${march4}.md`)).toMatchObject({
+			'day-off': true,
+			'time-entries': [{ activity: work }],
+		});
+	});
+
+	test('removes only the property when unmarked', async () => {
+		await writeNote(
+			`${march4}.md`,
+			`---\nday-off: true\ntags: [a]\n---\nText\n`,
+		);
+
+		await track('setDayOff', march4, false);
+
+		expect(await noteProperties(`${march4}.md`)).toEqual({ tags: ['a'] });
+		expect(await readNote(`${march4}.md`)).toContain('Text');
+	});
+
+	test('does not create a note when unmarking a day without one', async () => {
+		await track('setDayOff', march4, false);
+
+		expect(await readNote(`${march4}.md`)).toBeNull();
+	});
+
+	test('refuses a note whose properties cannot be read', async () => {
+		await writeNote(`${march4}.md`, `---\nday-off: [\n---\n`);
+
+		const result = await track('setDayOff', march4, true);
+
+		expect(result).toMatchObject({ error: expect.stringContaining('was not changed') });
+		expect(await readNote(`${march4}.md`)).toBe(`---\nday-off: [\n---\n`);
+	});
+});
+
 function never(): never {
 	throw new Error('Expected an entry');
 }

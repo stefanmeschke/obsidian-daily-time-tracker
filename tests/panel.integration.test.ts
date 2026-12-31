@@ -5,7 +5,10 @@ import {
 	freezeClock,
 	frozenNow,
 	frozenToday,
+	dayTargets,
 	noteEntries,
+	noteProperties,
+	readWorkBalance,
 	readNote,
 	restoreClock,
 	runningDay,
@@ -13,6 +16,7 @@ import {
 	seedDay,
 	seedRunningDay,
 	vaultFiles,
+	writeNote,
 } from './notes';
 import {
 	type InternalApp,
@@ -128,6 +132,12 @@ interface PanelState {
 	/** Name, time and duration of each entry. */
 	entries: string[][];
 	total: string | null;
+	/** The "Day off" label, if the day is marked. */
+	dayOff: string | null;
+	dayOffButton: string | null;
+	week: string | null;
+	balance: string | null;
+	balanceWarning: string | null;
 	messages: string[];
 }
 
@@ -165,6 +175,11 @@ function panelState() {
 						].map((selector) => text(selector, row) ?? ''),
 				),
 				total: text('.daily-time-tracker-total'),
+				dayOff: text('.daily-time-tracker-day-off span'),
+				dayOffButton: text('.daily-time-tracker-day-off button'),
+				week: text('.daily-time-tracker-week'),
+				balance: text('.daily-time-tracker-balance-value'),
+				balanceWarning: text('.daily-time-tracker-balance-warning'),
 				messages: Array.from(
 					root.querySelectorAll(':scope > p'),
 					(el) => el.textContent ?? '',
@@ -851,6 +866,29 @@ describe('update only on changes', () => {
 
 		expect((await panelState())?.day).toBe(march4);
 	});
+
+	test('updates the week and balance on a picked day when the day changes', async () => {
+		await seedActivities('Work');
+		await showPanel();
+		await pickDay(march4);
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 40 h');
+		await seedHours('2026-06-22', 0, true);
+
+		await freezeClock(frozenNow + 7 * 24 * 3_600_000);
+		await evalInObsidian({
+			callback: () => {
+				window.dispatchEvent(new Event('focus'));
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 32 h');
+		expect((await panelState())?.day).toBe(march4);
+	});
 });
 
 /** Switches the emulation, which reloads the window, and waits for the plugin. */
@@ -935,5 +973,291 @@ describe('use on a narrow mobile sidebar', () => {
 		} finally {
 			await emulateMobile(false);
 		}
+	});
+});
+
+const HOUR = 3_600_000;
+
+/** Seeds the day with one finished entry of this many hours, from 08:00. */
+async function seedHours(day: string, hours: number, dayOff = false) {
+	const { Work: work = '' } = await seedActivities('Work');
+	await seedDay(
+		day,
+		hours > 0
+			? [
+					{
+						activity: work,
+						start: time(day, '08:00'),
+						end: time(day, '08:00') + hours * HOUR,
+					},
+				]
+			: [],
+		{ dayOff },
+	);
+}
+
+// the frozen today is Monday 2026-06-15
+const lastWednesday = '2026-06-10';
+const lastThursday = '2026-06-11';
+const lastFriday = '2026-06-12';
+
+describe('mark a day off', () => {
+	test('creates the note of a day without one and shows the mark', async () => {
+		await showPanel();
+		await pickDay(march4);
+		expect((await panelState())?.dayOffButton).toBe('Mark as day off');
+
+		await clickPanel({ text: 'Mark as day off' });
+
+		await expect.poll(async () => (await panelState())?.dayOff).toBe('Day off');
+		expect((await panelState())?.dayOffButton).toBe('Unmark day off');
+		expect(await noteProperties(`${march4}.md`)).toEqual({ 'day-off': true });
+		expect(await dayTargets([march4])).toEqual([0]);
+	});
+
+	test('removes the property when unmarked and restores the target', async () => {
+		await seedHours(march4, 0, true);
+		await showPanel();
+		await pickDay(march4);
+		await expect.poll(async () => (await panelState())?.dayOff).toBe('Day off');
+		expect(await dayTargets([march4])).toEqual([0]);
+
+		await clickPanel({ text: 'Unmark day off' });
+
+		await expect.poll(async () => (await panelState())?.dayOff).toBeNull();
+		expect((await panelState())?.dayOffButton).toBe('Mark as day off');
+		expect(await noteProperties(`${march4}.md`)).not.toHaveProperty('day-off');
+		expect(await dayTargets([march4])).toEqual([8 * HOUR]);
+	});
+});
+
+describe('show the current week', () => {
+	test('shows the finished time against the targets without a day off', async () => {
+		await seedHours(today(), 10);
+		await seedHours('2026-06-17', 10);
+		await seedHours('2026-06-18', 0, true);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 20 h of 32 h');
+	});
+
+	test('counts a day marked in the panel', async () => {
+		await showPanel();
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 40 h');
+
+		await clickPanel({ text: 'Mark as day off' });
+
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 32 h');
+	});
+});
+
+describe('show the recent balance', () => {
+	test('is worked time minus target', async () => {
+		await seedHours(lastWednesday, 9);
+		await seedHours(lastThursday, 6);
+		await seedHours(lastFriday, 8);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -1 h');
+	});
+
+	test('does not change with finished entries of today', async () => {
+		await seedHours(lastWednesday, 9);
+		await seedHours(lastThursday, 6);
+		await seedHours(lastFriday, 8);
+		await seedHours(today(), 3);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 3 h of 40 h');
+		expect((await panelState())?.balance).toBe('Balance of 5 weeks: -1 h');
+	});
+
+	test('includes time worked on a day off', async () => {
+		await seedHours(lastWednesday, 8);
+		await seedHours(lastThursday, 3, true);
+		await seedHours(lastFriday, 8);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: +3 h');
+	});
+
+	test('starts at the first entry of the period', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+
+		// Thursday and Friday count with 0 of 8 h, Monday and Tuesday do not
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -16 h');
+	});
+
+	test('starts at the first day marked off', async () => {
+		await seedHours(lastThursday, 0, true);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -8 h');
+	});
+
+	test('ignores a change in a week before the period', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -16 h');
+
+		// the period starts on Monday 2026-05-18
+		await seedHours('2026-05-13', 8);
+		await seedHours('2026-05-14', 1);
+
+		await expect
+			.poll(async () => (await readWorkBalance()).balance)
+			.toBe(-16 * HOUR);
+		expect((await panelState())?.balance).toBe('Balance of 5 weeks: -16 h');
+	});
+
+	test('is 0 without entries and day-off marks before today', async () => {
+		await seedHours(today(), 5);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: 0 min');
+	});
+});
+
+describe('warn about notes that cannot be read', () => {
+	test.each([
+		['an entry that cannot be read', `time-entries:\n  - activity: x\n`],
+		['properties that cannot be parsed', `day-off: [\n`],
+		['a time-entries property that is no list', `time-entries: 5\n`],
+	])('says so for %s', async (_, frontmatter) => {
+		await seedHours(lastWednesday, 8);
+		await writeNote(`${lastThursday}.md`, `---\n${frontmatter}---\n`);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balanceWarning)
+			.toBe(
+				'1 note in this period cannot be read, so the balance may be wrong.',
+			);
+	});
+
+	test('does not warn when all notes can be read', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -16 h');
+		expect((await panelState())?.balanceWarning).toBeNull();
+	});
+});
+
+describe('keep the balance current', () => {
+	test('shows a past entry that is added while the panel is open', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -16 h');
+		const { Work: work = '' } = await seedActivities('Work');
+
+		await evalInObsidian({
+			input: { pluginId, work, start: time(lastThursday, '09:00') },
+			callback: async ({ app, pluginId, work, start }) => {
+				const { tracker } = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{
+									tracker: {
+										addEntry(
+											day: string,
+											entry: object,
+										): Promise<void>;
+									};
+								}
+							>;
+						};
+					}
+				).plugins.plugins[pluginId] ?? { tracker: undefined };
+				await tracker?.addEntry('2026-06-11', {
+					activity: work,
+					start,
+					end: start + 8 * 3_600_000,
+				});
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -8 h');
+	});
+
+	test('shows a past day that is marked off while the panel is open', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -16 h');
+
+		await seedHours(lastThursday, 0, true);
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -8 h');
+	});
+
+	test('shows a changed target', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 40 h');
+
+		await evalInObsidian({
+			input: { pluginId },
+			callback: async ({ app, pluginId }) => {
+				const plugin = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{
+									saveTarget(target: object): Promise<void>;
+								}
+							>;
+						};
+					}
+				).plugins.plugins[pluginId];
+				await plugin?.saveTarget({
+					weeklyHours: 24,
+					workingDays: [1, 2, 3],
+				});
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 24 h');
+		// Wednesday 8 h, Thursday and Friday have no target any more
+		expect((await panelState())?.balance).toBe('Balance of 5 weeks: 0 min');
 	});
 });

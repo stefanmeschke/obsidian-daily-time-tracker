@@ -39,6 +39,12 @@ export class DailyNotes {
 		return notePath(await this.config(), day);
 	}
 
+	/** Where the notes of the days are, or would be, with one read of the settings. */
+	async paths(days: readonly Day[]): Promise<string[]> {
+		const config = await this.config();
+		return days.map((day) => notePath(config, day));
+	}
+
 	/** The note of the day, or `null`. Never creates it. */
 	async find(day: Day): Promise<TFile | null> {
 		return this.app.vault.getFileByPath(await this.path(day));

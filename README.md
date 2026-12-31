@@ -9,6 +9,10 @@ An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. 
     - Select an activity to start it. Only one entry runs at a time, so starting another activity ends the running one. Select **Stop** to end it. An entry that would start and end in the same minute is discarded.
     - The panel shows today's entries and their total. Use the day picker to look at another day.
     - Add, change and delete the entries of the shown day. An end of 00:00 means the end of the day. The panel rejects an end before the start, an overlap with another entry (the running one included) and a running entry that starts in the future.
+- **Work balance:** the panel shows this week's finished time against its target and the balance of the current week and the 4 before it. It is a rough personal indicator, not an accounting record.
+    - Set the weekly hours and the working days in **Settings → Daily Time Tracker → Work balance**, by default 40 hours from Monday to Friday. The weekly hours are divided equally among the working days; other days have a target of 0. A change applies to past weeks too. Invalid input (negative or non-numeric hours, no working day) is not saved.
+    - Select **Mark as day off** in the panel for the shown day, for example a holiday or a sick day. Its target is 0, and time worked on it counts as overtime. **Unmark day off** removes the mark. Marking creates the daily note if it is missing.
+    - The balance is worked time minus target from Monday four weeks ago up to yesterday, so today does not change it. Days before the first day with an entry or a day-off mark do not count, so that the first weeks do not show a deficit. Unmarked days without entries count as missing time until they leave the period. If a note of the period cannot be read, the panel says so, because that day then counts as missing time. Older weeks, a running total, half days and public holidays are not covered.
 - **No background work:** the panel has no ticking timer. It only shows the start of the running entry and redraws when entries or activities change, or when you return to it on a new day.
 
 ## Daily notes
@@ -30,6 +34,8 @@ time-entries:
 - The Properties view does not support lists of objects: change entries in the panel or in source mode.
 
 The plugin finds daily notes by the folder and date format of the core **Daily notes** plugin (its defaults if unset). If a note is missing when the plugin has to write to it, it creates the note, and its folders, from the configured template. The template can use `{{title}}`, `{{date}}` and `{{time}}`, each with an optional format such as `{{date:DD.MM.YYYY}}`. Templater syntax is not processed. Viewing a day without a note never creates one.
+
+A day off is stored as `day-off: true` in the day's daily note, next to the entries. It syncs with the note, and you can also set the checkbox in the Properties view.
 
 ## Development
 
