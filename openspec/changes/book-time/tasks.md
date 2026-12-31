@@ -11,8 +11,8 @@
 
 ## 3. Daily notes and tracking
 
-- [ ] 3.1 Add `src/daily-notes.ts` (configuration, path, create from template); verify with integration tests for "Missing note" and "Reading does not create"
-- [ ] 3.2 Add `src/tracker.ts` with start, switch, stop, split, running pointer, fallback lookup and write queue; verify with integration tests for every time-tracking scenario, including round trip of the timestamps through frontmatter
+- [x] 3.1 Add `src/daily-notes.ts` (configuration, path, create from template); verify with integration tests for "Missing note" and "Reading does not create"
+- [x] 3.2 Add `src/tracker.ts` with start, switch, stop, split, running pointer, fallback lookup and write queue; verify with integration tests for every time-tracking scenario, including round trip of the timestamps through frontmatter
 
 ## 4. Panel
 

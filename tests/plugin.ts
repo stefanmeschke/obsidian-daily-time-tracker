@@ -28,12 +28,33 @@ export async function resetPlugin() {
 				?.click();
 			(app as unknown as InternalApp).setting.close();
 			app.workspace.detachLeavesOfType('daily-time-tracker-panel');
+			document
+				.querySelectorAll<HTMLElement>(
+					'.modal:has(.daily-time-tracker-entry-form) .modal-header-button',
+				)
+				.forEach((button) => button.click());
 		},
 		vaultPath: vaultPath(),
 	});
+	await clearVault();
 	await reloadPlugin({
 		pluginId,
 		shouldRemoveDataJson: true,
+		vaultPath: vaultPath(),
+	});
+}
+
+/** Removes the notes, folders and Daily notes settings of an earlier test. */
+async function clearVault() {
+	await evalInObsidian({
+		callback: async ({ app }) => {
+			for (const child of [...app.vault.getRoot().children]) {
+				await app.vault.delete(child, true);
+			}
+			await app.vault.adapter.remove(
+				`${app.vault.configDir}/daily-notes.json`,
+			).catch(() => undefined);
+		},
 		vaultPath: vaultPath(),
 	});
 }
