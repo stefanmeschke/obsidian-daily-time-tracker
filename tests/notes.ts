@@ -305,3 +305,23 @@ export function restoreClock() {
 		vaultPath: vaultPath(),
 	});
 }
+
+/** Calls a member of the plugin's API and returns its result or its error message. */
+export function callApi<T = unknown>(method: string, ...args: unknown[]) {
+	return evalInObsidian({
+		input: { pluginId, method, args },
+		callback: async ({ app, pluginId, method, args }) => {
+			const { api } = (app as unknown as AppWithPlugins).plugins.plugins[
+				pluginId
+			] as { api: Record<string, (...args: unknown[]) => unknown> };
+			try {
+				return { value: (await api[method]?.(...args)) ?? null };
+			} catch (error) {
+				return {
+					error: error instanceof Error ? error.message : String(error),
+				};
+			}
+		},
+		vaultPath: vaultPath(),
+	}) as Promise<Outcome<T>>;
+}

@@ -1,5 +1,6 @@
 import { Events, Plugin } from 'obsidian';
 import type { Activity } from './activities';
+import { createApi, type PluginApi } from './api';
 import { DEFAULT_TARGET, isValidTarget, type Target, type Weekday } from './balance';
 import { registerCommands } from './commands';
 import type { Day } from './entries';
@@ -11,6 +12,8 @@ import { SettingsTab } from './ui/settings-tab';
 export default class DailyTimeTrackerPlugin extends Plugin {
 	settings!: Settings;
 	tracker!: Tracker;
+	/** For scripts and other plugins, see docs/api.md. */
+	api!: PluginApi;
 	private settingTab?: SettingsTab;
 	/** Triggers `change` when the activities, the target or the running entry changed. */
 	readonly changes = new Events();
@@ -26,6 +29,7 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 			setRunningDay: (day) => this.saveRunningDay(day),
 			target: () => this.settings,
 		});
+		this.api = createApi(this);
 		this.settingTab = new SettingsTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 		registerPanel(this);
