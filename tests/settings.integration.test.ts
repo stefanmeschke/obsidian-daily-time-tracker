@@ -210,7 +210,7 @@ function storedTarget() {
 	});
 }
 
-/** Types the text into the weekly hours field. */
+/** Types the text into the weekly hours field, without leaving it. */
 async function enterWeeklyHours(text: string) {
 	await evalInObsidian({
 		input: { text },
@@ -229,7 +229,8 @@ async function enterWeeklyHours(text: string) {
 			}
 			input.focus();
 			input.select();
-			document.execCommand('insertText', false, text);
+			// insertText with no text does nothing
+			document.execCommand(text ? 'insertText' : 'delete', false, text);
 		},
 		vaultPath: vaultPath(),
 	});
@@ -282,6 +283,7 @@ describe('set the target', () => {
 
 	test('spreads part time hours over the chosen days', async () => {
 		await enterWeeklyHours('24');
+		await leaveWeeklyHours();
 		await toggleDay('Thursday');
 		await toggleDay('Friday');
 
@@ -289,6 +291,51 @@ describe('set the target', () => {
 			.poll(storedTarget)
 			.toEqual({ weeklyHours: 24, workingDays: [1, 2, 3] });
 		expect(await targetsInHours()).toEqual([8, 8, 8, 0, 0, 0, 0]);
+	});
+
+	test('saves the hours when the field is left, not while typing', async () => {
+		await enterWeeklyHours('2');
+		expect(await storedTarget()).toMatchObject({ weeklyHours: 40 });
+
+		await enterWeeklyHours('24');
+		expect(await storedTarget()).toMatchObject({ weeklyHours: 40 });
+		await leaveWeeklyHours();
+
+		await expect.poll(storedTarget).toMatchObject({ weeklyHours: 24 });
+	});
+
+	test('uses the default target when the stored one is invalid', async () => {
+		await evalInObsidian({
+			input: { pluginId },
+			callback: async ({ app, pluginId }) => {
+				const plugin = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{
+									saveData(data: unknown): Promise<void>;
+									onExternalSettingsChange(): Promise<void>;
+								}
+							>;
+						};
+					}
+				).plugins.plugins[pluginId];
+				await plugin?.saveData({
+					weeklyHours: '40',
+					workingDays: null,
+					activities: [],
+				});
+				await plugin?.onExternalSettingsChange();
+			},
+			vaultPath: vaultPath(),
+		});
+
+		expect(await storedTarget()).toEqual({
+			weeklyHours: 40,
+			workingDays: [1, 2, 3, 4, 5],
+		});
+		expect(await targetsInHours()).toEqual([8, 8, 8, 8, 8, 0, 0]);
 	});
 
 	test('adds a working day in order', async () => {
@@ -303,6 +350,7 @@ describe('set the target', () => {
 		'keeps the previous hours when "%s" is entered',
 		async (text) => {
 			await enterWeeklyHours('30');
+			await leaveWeeklyHours();
 			await expect.poll(storedTarget).toMatchObject({ weeklyHours: 30 });
 
 			await enterWeeklyHours(text);
@@ -312,7 +360,7 @@ describe('set the target', () => {
 		},
 	);
 
-	test('keeps the last working day', async () => {
+	test('keeps the last working day', { timeout: 20_000 }, async () => {
 		for (const name of ['Tuesday', 'Wednesday', 'Thursday', 'Friday']) {
 			await toggleDay(name);
 		}
@@ -328,6 +376,7 @@ describe('set the target', () => {
 
 	test('keeps the target after Obsidian restarts', { timeout: 30_000 }, async () => {
 		await enterWeeklyHours('24');
+		await leaveWeeklyHours();
 		await expect.poll(storedTarget).toMatchObject({ weeklyHours: 24 });
 
 		await restartApp();

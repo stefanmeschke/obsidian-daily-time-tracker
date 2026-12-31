@@ -1,6 +1,6 @@
 import { Events, Plugin } from 'obsidian';
 import type { Activity } from './activities';
-import { isValidTarget, type Target } from './balance';
+import { DEFAULT_TARGET, isValidTarget, type Target, type Weekday } from './balance';
 import type { Day } from './entries';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import { Tracker } from './tracker';
@@ -55,9 +55,18 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 	}
 
 	private async loadSettings() {
+		const stored = (await this.loadData()) as Partial<Settings> | null;
+		const target = {
+			weeklyHours: stored?.weeklyHours as number,
+			workingDays: stored?.workingDays as Weekday[],
+		};
 		this.settings = {
 			...DEFAULT_SETTINGS,
-			...((await this.loadData()) as Partial<Settings> | null),
+			...stored,
+			// a hand-edited or merged file must not break the panel
+			...(isValidTarget(target)
+				? target
+				: DEFAULT_TARGET),
 		};
 	}
 }

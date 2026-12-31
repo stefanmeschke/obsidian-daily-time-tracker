@@ -217,3 +217,33 @@ describe('format balance', () => {
 		expect(formatBalance(balance)).toBe(text);
 	});
 });
+
+describe('date boundaries', () => {
+	test('a week across the change to summer time has 7 days', () => {
+		// 2026-03-29 is the Sunday on which the clocks move
+		expect(weekStart('2026-03-29')).toBe('2026-03-23');
+		const days = periodDays('2026-03-29');
+		expect(days).toHaveLength(35);
+		expect(days[0]).toBe('2026-02-23');
+		expect(days[34]).toBe('2026-03-29');
+		expect(new Set(days).size).toBe(35);
+		expect(weekdayOf('2026-03-29')).toBe(7);
+	});
+
+	test('the period crosses the year boundary', () => {
+		expect(weekStart('2027-01-01')).toBe('2026-12-28');
+		const days = periodDays('2027-01-01');
+		expect(days[0]).toBe('2026-11-30');
+		expect(days[34]).toBe('2027-01-03');
+		expect(days).toContain('2026-12-31');
+		const result = weekTotal(
+			'2027-01-01',
+			DEFAULT_TARGET,
+			facts({ '2026-12-28': 8, '2027-01-01': 4 }),
+		);
+		expect(result).toEqual({ worked: 12 * HOUR, target: 40 * HOUR });
+		expect(
+			recentBalance('2027-01-01', DEFAULT_TARGET, facts({ '2026-12-29': 8 })),
+		).toBe(-16 * HOUR);
+	});
+});

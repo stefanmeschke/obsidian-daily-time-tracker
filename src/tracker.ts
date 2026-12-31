@@ -57,6 +57,10 @@ export interface WorkBalance {
 	week: WeekTotal;
 	/** Worked time minus target over the recent weeks, up to yesterday. */
 	balance: number;
+	/** Days of the period whose note could not be read completely. */
+	unreadableDays: number;
+	/** The notes of the period, which the figures depend on. */
+	paths: string[];
 }
 
 export interface RunningEntry {
@@ -97,21 +101,31 @@ export class Tracker {
 		return this.readFile(await this.notes.find(day));
 	}
 
-	/** Where the notes of the days are, or would be. */
-	notePaths(days: readonly Day[]): Promise<string[]> {
-		return this.notes.paths(days);
-	}
-
 	private readFile(file: TFile | null): DayEntries {
 		if (!file) {
 			return { file, dayOff: false, entries: [], unreadable: 0 };
 		}
-		const frontmatter = this.app.metadataCache.getFileCache(file)
-			?.frontmatter as Record<string, unknown> | undefined;
+		const cache = this.app.metadataCache.getFileCache(file);
+		const frontmatter = cache?.frontmatter as
+			| Record<string, unknown>
+			| undefined;
+		const raw = frontmatter?.[ENTRIES_KEY];
+		const parsed = parseEntries(raw);
+		// A block with content that Obsidian could not parse has a yaml section
+		// of more than 2 lines but no frontmatter (a block of comments only does
+		// too), or a property that is no list.
+		const unreadableBlock =
+			(!frontmatter &&
+				cache?.sections?.some(
+					({ type, position }) =>
+						type === 'yaml' && position.end.line > 1,
+				)) ||
+			(raw !== undefined && raw !== null && !Array.isArray(raw));
 		return {
 			file,
 			dayOff: frontmatter?.[DAY_OFF_KEY] === true,
-			...parseEntries(frontmatter?.[ENTRIES_KEY]),
+			entries: parsed.entries,
+			unreadable: parsed.unreadable + (unreadableBlock ? 1 : 0),
 		};
 	}
 
@@ -128,11 +142,15 @@ export class Tracker {
 	async readWorkBalance(today = dayOf(Date.now())): Promise<WorkBalance> {
 		const days = periodDays(today);
 		const paths = await this.notes.paths(days);
+		let unreadableDays = 0;
 		const facts = new Map<Day, DayFacts>(
 			days.map((day, index) => {
-				const { dayOff, entries } = this.readFile(
+				const { dayOff, entries, unreadable } = this.readFile(
 					this.app.vault.getFileByPath(paths[index] ?? ''),
 				);
+				if (unreadable > 0) {
+					unreadableDays++;
+				}
 				return [
 					day,
 					{
@@ -147,6 +165,8 @@ export class Tracker {
 		return {
 			week: weekTotal(today, target, facts),
 			balance: recentBalance(today, target, facts),
+			unreadableDays,
+			paths,
 		};
 	}
 

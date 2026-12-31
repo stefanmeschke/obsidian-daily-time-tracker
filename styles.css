@@ -97,3 +97,8 @@
 	gap: var(--size-4-1);
 	font-weight: var(--font-semibold);
 }
+
+.daily-time-tracker-balance-warning {
+	color: var(--text-warning);
+	font-weight: var(--font-normal);
+}

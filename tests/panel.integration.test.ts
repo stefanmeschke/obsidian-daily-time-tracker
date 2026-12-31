@@ -16,6 +16,7 @@ import {
 	seedDay,
 	seedRunningDay,
 	vaultFiles,
+	writeNote,
 } from './notes';
 import {
 	type InternalApp,
@@ -136,6 +137,7 @@ interface PanelState {
 	dayOffButton: string | null;
 	week: string | null;
 	balance: string | null;
+	balanceWarning: string | null;
 	messages: string[];
 }
 
@@ -177,6 +179,7 @@ function panelState() {
 				dayOffButton: text('.daily-time-tracker-day-off button'),
 				week: text('.daily-time-tracker-week'),
 				balance: text('.daily-time-tracker-balance-value'),
+				balanceWarning: text('.daily-time-tracker-balance-warning'),
 				messages: Array.from(
 					root.querySelectorAll(':scope > p'),
 					(el) => el.textContent ?? '',
@@ -863,6 +866,29 @@ describe('update only on changes', () => {
 
 		expect((await panelState())?.day).toBe(march4);
 	});
+
+	test('updates the week and balance on a picked day when the day changes', async () => {
+		await seedActivities('Work');
+		await showPanel();
+		await pickDay(march4);
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 40 h');
+		await seedHours('2026-06-22', 0, true);
+
+		await freezeClock(frozenNow + 7 * 24 * 3_600_000);
+		await evalInObsidian({
+			callback: () => {
+				window.dispatchEvent(new Event('focus'));
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect
+			.poll(async () => (await panelState())?.week)
+			.toBe('This week: 0 min of 32 h');
+		expect((await panelState())?.day).toBe(march4);
+	});
 });
 
 /** Switches the emulation, which reloads the window, and waits for the plugin. */
@@ -1110,6 +1136,34 @@ describe('show the recent balance', () => {
 		await expect
 			.poll(async () => (await panelState())?.balance)
 			.toBe('Balance of 5 weeks: 0 min');
+	});
+});
+
+describe('warn about notes that cannot be read', () => {
+	test.each([
+		['an entry that cannot be read', `time-entries:\n  - activity: x\n`],
+		['properties that cannot be parsed', `day-off: [\n`],
+		['a time-entries property that is no list', `time-entries: 5\n`],
+	])('says so for %s', async (_, frontmatter) => {
+		await seedHours(lastWednesday, 8);
+		await writeNote(`${lastThursday}.md`, `---\n${frontmatter}---\n`);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balanceWarning)
+			.toBe(
+				'1 note in this period cannot be read, so the balance may be wrong.',
+			);
+	});
+
+	test('does not warn when all notes can be read', async () => {
+		await seedHours(lastWednesday, 8);
+		await showPanel();
+
+		await expect
+			.poll(async () => (await panelState())?.balance)
+			.toBe('Balance of 5 weeks: -16 h');
+		expect((await panelState())?.balanceWarning).toBeNull();
 	});
 });
 

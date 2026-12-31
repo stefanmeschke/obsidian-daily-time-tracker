@@ -1,6 +1,6 @@
 import { ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
 import { activeActivities } from '../activities';
-import { BALANCE_WEEKS, formatBalance, periodDays } from '../balance';
+import { BALANCE_WEEKS, formatBalance } from '../balance';
 import {
 	type Day,
 	type Entry,
@@ -84,9 +84,9 @@ export class PanelView extends ItemView {
 		await this.redraw();
 	}
 
-	/** Shows the new date when the panel followed today and the day changed. */
+	/** Redraws when the day changed: the new date if the panel follows today, the week and balance in any case. */
 	private checkNewDay() {
-		if (!this.pickedDay && this.drawnToday !== dayOf(Date.now())) {
+		if (this.drawnToday !== dayOf(Date.now())) {
 			void this.redraw();
 		}
 	}
@@ -101,13 +101,12 @@ export class PanelView extends ItemView {
 		const drawNumber = ++this.drawCount;
 		const today = dayOf(Date.now());
 		const day = this.pickedDay ?? today;
-		const [dayEntries, running, dayPath, workBalance, periodPaths] =
+		const [dayEntries, running, dayPath, workBalance] =
 			await Promise.all([
 				tracker.readDay(day),
 				tracker.readRunning(),
 				tracker.notePath(day),
 				tracker.readWorkBalance(today),
-				tracker.notePaths(periodDays(today)),
 			]);
 		const runningPath = running && (await tracker.notePath(running.day));
 		if (drawNumber !== this.drawCount) {
@@ -117,7 +116,7 @@ export class PanelView extends ItemView {
 		this.drawnToday = today;
 		this.shownPaths = new Set([
 			dayPath,
-			...periodPaths,
+			...workBalance.paths,
 			...(runningPath ? [runningPath] : []),
 		]);
 		const names = new Map(
@@ -188,7 +187,7 @@ export class PanelView extends ItemView {
 			);
 	}
 
-	private drawBalance({ week, balance }: WorkBalance) {
+	private drawBalance({ week, balance, unreadableDays }: WorkBalance) {
 		const balanceEl = this.contentEl.createDiv({
 			cls: 'daily-time-tracker-balance',
 		});
@@ -200,6 +199,12 @@ export class PanelView extends ItemView {
 			text: `Balance of ${BALANCE_WEEKS} weeks: ${formatBalance(balance)}`,
 			cls: 'daily-time-tracker-balance-value',
 		});
+		if (unreadableDays > 0) {
+			balanceEl.createDiv({
+				text: `${unreadableDays} ${unreadableDays === 1 ? 'note' : 'notes'} in this period cannot be read, so the balance may be wrong.`,
+				cls: 'daily-time-tracker-balance-warning',
+			});
+		}
 	}
 
 	private drawDayPicker(day: Day, today: Day) {

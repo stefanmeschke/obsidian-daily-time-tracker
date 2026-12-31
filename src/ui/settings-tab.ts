@@ -77,10 +77,19 @@ export class SettingsTab extends PluginSettingTab {
 							setting.addText((text) => {
 								const stored = () =>
 									String(this.plugin.settings.weeklyHours);
-								text.setValue(stored()).onChange((value) => {
-									const weeklyHours = parseWeeklyHours(value);
+								text.setValue(stored());
+								// save when the field is left, not on every keystroke
+								text.inputEl.addEventListener('change', () => {
+									const weeklyHours = parseWeeklyHours(
+										text.getValue(),
+									);
 									if (weeklyHours !== undefined) {
 										void this.saveTarget({ weeklyHours });
+									}
+								});
+								text.inputEl.addEventListener('keydown', (event) => {
+									if (event.key === 'Enter') {
+										text.inputEl.blur();
 									}
 								});
 								// an invalid text was not saved: show what is kept

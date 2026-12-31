@@ -58,6 +58,8 @@ export function parseWeeklyHours(text: string): number | undefined {
 
 export function isValidTarget({ weeklyHours, workingDays }: Target): boolean {
 	return (
+		typeof weeklyHours === 'number' &&
+		Array.isArray(workingDays) &&
 		Number.isFinite(weeklyHours) &&
 		weeklyHours >= 0 &&
 		weeklyHours <= MAX_WEEKLY_HOURS &&
