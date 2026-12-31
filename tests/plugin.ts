@@ -31,9 +31,25 @@ export async function resetPlugin() {
 		},
 		vaultPath: vaultPath(),
 	});
+	await clearVault();
 	await reloadPlugin({
 		pluginId,
 		shouldRemoveDataJson: true,
+		vaultPath: vaultPath(),
+	});
+}
+
+/** Removes the notes, folders and Daily notes settings of an earlier test. */
+async function clearVault() {
+	await evalInObsidian({
+		callback: async ({ app }) => {
+			for (const child of [...app.vault.getRoot().children]) {
+				await app.vault.delete(child, true);
+			}
+			await app.vault.adapter.remove(
+				`${app.vault.configDir}/daily-notes.json`,
+			).catch(() => undefined);
+		},
 		vaultPath: vaultPath(),
 	});
 }

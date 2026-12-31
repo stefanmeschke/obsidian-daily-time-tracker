@@ -21,6 +21,10 @@ The settings tab SHALL let the user add an activity by name. The plugin SHALL tr
 - **WHEN** "Support" exists and the user adds " support "
 - **THEN** the list is unchanged and the user is told the name already exists
 
+#### Scenario: Restore a removed activity
+- **WHEN** the user removed "Support" and adds "support"
+- **THEN** the removed activity is listed again as "support", and its earlier entries show that name
+
 ### Requirement: Rename an activity
 The settings tab SHALL let the user rename an activity, applying the same name rules as when adding one.
 
@@ -33,11 +37,15 @@ The settings tab SHALL let the user rename an activity, applying the same name r
 - **THEN** the activity keeps its previous name
 
 ### Requirement: Remove an activity
-The settings tab SHALL let the user remove an activity.
+The settings tab SHALL let the user remove an activity. A removed activity SHALL NOT be offered for new entries, and existing entries SHALL keep showing its name.
 
 #### Scenario: Remove
 - **WHEN** the user removes "Support"
-- **THEN** "Support" no longer appears in the list
+- **THEN** "Support" no longer appears in the list or in the panel's start actions
+
+#### Scenario: Old entries
+- **WHEN** an entry exists for "Support" and the user removes "Support"
+- **THEN** the entry still shows "Support"
 
 ### Requirement: Persist activities
 The plugin SHALL keep the activity list across restarts. On first use the list SHALL be empty.

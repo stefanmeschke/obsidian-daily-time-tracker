@@ -1,11 +1,35 @@
 # Daily Time Tracker
 
-An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. It needs Obsidian 1.16.2 or later, and time tracking itself is not available yet.
+An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. It needs Obsidian 1.16.2 or later.
 
 ## Features
 
-- **Activities:** add, rename and remove the activities to book time on in **Settings → Daily Time Tracker**.
-- **Panel:** select the clock icon in the ribbon, or run the **Daily Time Tracker: Open panel** command, to open the panel in the right sidebar. It only shows a placeholder for now.
+- **Activities:** add, rename and remove the activities to book time on in **Settings → Daily Time Tracker**. Removing an activity only hides it: entries keep its name, and adding the name again restores it.
+- **Panel:** select the clock icon in the ribbon, or run the **Daily Time Tracker: Open panel** command, to open the panel in the right sidebar.
+    - Select an activity to start it. Only one entry runs at a time, so starting another activity ends the running one. Select **Stop** to end it. An entry that would start and end in the same minute is discarded.
+    - The panel shows today's entries and their total. Use the day picker to look at another day.
+    - Add, change and delete the entries of the shown day. An end of 00:00 means the end of the day. The panel rejects an end before the start, an overlap with another entry (the running one included) and a running entry that starts in the future.
+- **No background work:** the panel has no ticking timer. It only shows the start of the running entry and redraws when entries or activities change, or when you return to it on a new day.
+
+## Daily notes
+
+Entries are stored in the `time-entries` property of the daily note of the day they start on:
+
+```yaml
+time-entries:
+  - activity: 3f2a9c1e-5b7d-4c1a-9a53-0d6f1b2c8e44
+    start: 2026-12-30T09:00+01:00
+    end: 2026-12-30T17:00+01:00
+```
+
+- `activity` is the id of the activity, so renaming an activity does not touch old notes. The ids are in the plugin's `data.json`. The running entry has no `end`.
+- Times are local, to the minute, with the UTC offset, so durations are right across daylight saving changes.
+- A running entry that you stop on a later day is split at midnight into one entry per day.
+- Items the plugin cannot read are left as they are and not counted.
+- The plugin saves the note's properties through Obsidian, which writes them again: values stay the same, but comments and quoting in the frontmatter are lost, and the text below it is unchanged.
+- The Properties view does not support lists of objects: change entries in the panel or in source mode.
+
+The plugin finds daily notes by the folder and date format of the core **Daily notes** plugin (its defaults if unset). If a note is missing when the plugin has to write to it, it creates the note, and its folders, from the configured template. The template can use `{{title}}`, `{{date}}` and `{{time}}`, each with an optional format such as `{{date:DD.MM.YYYY}}`. Templater syntax is not processed. Viewing a day without a note never creates one.
 
 ## Development
 

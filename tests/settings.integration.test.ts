@@ -5,6 +5,7 @@ import {
 	dialogError,
 	listedNames,
 	openSettings,
+	pluginId,
 	resetPlugin,
 	restartApp,
 	select,
@@ -23,6 +24,36 @@ async function given(...names: string[]) {
 		await addActivity(name);
 		await expect.poll(listedNames).toEqual(names.slice(0, index + 1));
 	}
+}
+
+function storedActivities() {
+	return evalInObsidian({
+		input: { pluginId },
+		callback: ({ app, pluginId }) =>
+			(
+				app as unknown as {
+					plugins: {
+						plugins: Record<
+							string,
+							{
+								settings: {
+									activities: {
+										id: string;
+										name: string;
+										archived?: true;
+									}[];
+								};
+							}
+						>;
+					};
+				}
+			).plugins.plugins[pluginId]?.settings.activities ?? [],
+		vaultPath: vaultPath(),
+	});
+}
+
+async function activityIds() {
+	return (await storedActivities()).map(({ id }) => id);
 }
 
 function settingsText() {
@@ -99,6 +130,30 @@ describe('remove an activity', () => {
 		await select('Delete', 'Support');
 
 		await expect.poll(listedNames).toEqual(['Meetings', 'Review']);
+	});
+
+	test('lists a restored activity again under the new spelling', async () => {
+		await given('Meetings', 'Support');
+		await select('Delete', 'Support');
+		await expect.poll(listedNames).toEqual(['Meetings']);
+
+		await addActivity('support');
+
+		await expect.poll(listedNames).toEqual(['Meetings', 'support']);
+		expect(await dialogError()).toBeNull();
+		expect(await activityIds()).toHaveLength(2);
+	});
+
+	test('keeps a removed activity in the plugin data', async () => {
+		await given('Support');
+		const [id] = await activityIds();
+
+		await select('Delete', 'Support');
+
+		await expect.poll(listedNames).toEqual([]);
+		expect(await storedActivities()).toEqual([
+			{ id, name: 'Support', archived: true },
+		]);
 	});
 });
 

@@ -1,6 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import manifest from './manifest.json' with { type: 'json' };
 
+// Day and daylight saving logic depends on the time zone. The test workers and
+// the Obsidian of the integration tests inherit it.
+process.env.TZ = 'Europe/Berlin';
+
 export default defineConfig({
 	test: {
 		// integration tests share one Obsidian instance
