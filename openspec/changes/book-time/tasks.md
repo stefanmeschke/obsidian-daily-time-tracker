@@ -24,5 +24,5 @@
 
 ## 5. Wrap-up
 
-- [ ] 5.1 Verify `mise run check` passes
-- [ ] 5.2 Record the significant decisions actually made (entry format, daily note access, running state) as ADRs in `docs/ADRs/`
+- [x] 5.1 Verify `mise run check` passes
+- [x] 5.2 Record the significant decisions actually made (entry format, daily note access, running state) as ADRs in `docs/ADRs/`
