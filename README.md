@@ -26,6 +26,7 @@ time-entries:
 - Times are local, to the minute, with the UTC offset, so durations are right across daylight saving changes.
 - A running entry that you stop on a later day is split at midnight into one entry per day.
 - Items the plugin cannot read are left as they are and not counted.
+- The plugin saves the note's properties through Obsidian, which writes them again: values stay the same, but comments and quoting in the frontmatter are lost, and the text below it is unchanged.
 - The Properties view does not support lists of objects: change entries in the panel or in source mode.
 
 The plugin finds daily notes by the folder and date format of the core **Daily notes** plugin (its defaults if unset). If a note is missing when the plugin has to write to it, it creates the note, and its folders, from the configured template. The template can use `{{title}}`, `{{date}}` and `{{time}}`, each with an optional format such as `{{date:DD.MM.YYYY}}`. Templater syntax is not processed. Viewing a day without a note never creates one.

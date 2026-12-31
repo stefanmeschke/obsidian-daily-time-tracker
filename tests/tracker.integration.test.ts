@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
-	dayOf,
 	formatTimestamp,
 	parseEntries,
 	totalDuration,
@@ -8,10 +7,14 @@ import {
 import {
 	configureDailyNotes,
 	deleteNote,
+	freezeClock,
+	frozenNow,
+	frozenToday,
 	noteEntries,
 	noteProperties,
 	readDay,
 	readNote,
+	restoreClock,
 	runningDay,
 	seedActivities,
 	seedRunningDay,
@@ -26,11 +29,15 @@ const at = (day: string, time: string, offset = '+01:00') =>
 	Date.parse(`${day}T${time}:00${offset}`);
 const march4 = '2026-03-04';
 
+afterEach(restoreClock);
+
 let work: string;
 let support: string;
 
 beforeEach(async () => {
+	await restoreClock();
 	await resetPlugin();
+	await freezeClock(frozenNow);
 	({ Work: work = '', Support: support = '' } = await seedActivities(
 		'Work',
 		'Support',
@@ -48,7 +55,7 @@ async function seedRunning(day: string, time: string) {
 
 describe('store entries in the daily note', () => {
 	test('stores the id and start and leaves the rest of the note', async () => {
-		const today = dayOf(Date.now());
+		const today = frozenToday;
 		await writeNote(
 			`${today}.md`,
 			'---\nmood: good\ntags:\n  - daily\n---\n# Today\n\nSome *text*.\n',
@@ -97,7 +104,7 @@ describe('store entries in the daily note', () => {
 
 	test('leaves a note with unreadable frontmatter unchanged and says why', async () => {
 		const content = '---\ntime-entries: [unclosed\n---\nText\n';
-		const today = dayOf(Date.now());
+		const today = frozenToday;
 		await writeNote(`${today}.md`, content);
 
 		const outcome = await track('start', work);
@@ -167,7 +174,7 @@ describe('find and create daily notes', () => {
 
 describe('start an activity', () => {
 	test('creates a running entry in today’s note', async () => {
-		const today = dayOf(Date.now());
+		const today = frozenToday;
 
 		await track('start', work);
 
@@ -194,7 +201,7 @@ describe('start an activity', () => {
 	});
 
 	test('keeps one running entry when started twice at once', async () => {
-		const today = dayOf(Date.now());
+		const today = frozenToday;
 
 		await Promise.all([track('start', work), track('start', support)]);
 
@@ -314,6 +321,27 @@ describe('split at midnight', () => {
 			{ end: '2026-03-04T00:00+01:00' },
 		]);
 	});
+
+	test('does not add a second entry when the repeated stop is a minute later', async () => {
+		await seedRunning('2026-03-03', '22:00');
+		await writeNote(
+			'2026-03-04.md',
+			`---\ntime-entries:\n  - activity: ${work}\n    start: 2026-03-04T00:00+01:00\n    end: 2026-03-04T01:00+01:00\n---\n`,
+		);
+
+		await track('stop', at(march4, '01:05'));
+
+		expect(await noteEntries('2026-03-04.md')).toEqual([
+			{
+				activity: work,
+				start: '2026-03-04T00:00+01:00',
+				end: '2026-03-04T01:00+01:00',
+			},
+		]);
+		expect(await noteEntries('2026-03-03.md')).toMatchObject([
+			{ end: '2026-03-04T00:00+01:00' },
+		]);
+	});
 });
 
 describe('keep the running entry', () => {
@@ -367,6 +395,23 @@ describe('keep the running entry', () => {
 		expect(await noteEntries(`${march4}.md`)).toMatchObject([
 			{ end: '2026-03-04T10:00+01:00' },
 		]);
+	});
+
+	test('keeps the stored day and refuses to start while its note cannot be read', async () => {
+		await track('start', work, at(march4, '09:00'));
+		const broken = '---\ntime-entries: [unclosed\n---\n';
+		await writeNote(`${march4}.md`, broken);
+
+		expect(await track('stop', at(march4, '10:00'))).toMatchObject({
+			error: expect.stringContaining(`${march4}.md was not changed`),
+		});
+		expect(await track('start', support, at(march4, '10:00'))).toHaveProperty(
+			'error',
+		);
+
+		expect(await runningDay()).toBe(march4);
+		expect(await readNote(`${march4}.md`)).toBe(broken);
+		expect(await vaultFiles()).toEqual([`${march4}.md`]);
 	});
 
 	test('forgets a stored day whose note was deleted', async () => {

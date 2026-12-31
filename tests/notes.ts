@@ -236,3 +236,37 @@ export function seedDay(day: string, entries: readonly Entry[]) {
 	]);
 	return writeNote(`${day}.md`, `---\ntime-entries:\n${lines.join('\n')}\n---\n`);
 }
+
+/** The clock of the app in the tests that depend on today's date. */
+export const frozenNow = Date.parse('2026-06-15T12:00:30+02:00');
+export const frozenToday = '2026-06-15';
+
+type FakeableDate = DateConstructor & { realNow?: () => number };
+
+/**
+ * Makes `Date.now()` of the app return the time. The plugin reads the time
+ * only that way, so today's date cannot change under a running test.
+ */
+export function freezeClock(time: number) {
+	return evalInObsidian({
+		input: { time },
+		callback: ({ time }) => {
+			const date = Date as FakeableDate;
+			date.realNow ??= Date.now;
+			Date.now = () => time;
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+export function restoreClock() {
+	return evalInObsidian({
+		callback: () => {
+			const date = Date as FakeableDate;
+			if (date.realNow) {
+				Date.now = date.realNow;
+			}
+		},
+		vaultPath: vaultPath(),
+	});
+}

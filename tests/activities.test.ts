@@ -84,6 +84,8 @@ describe('removed activities', () => {
 	});
 
 	test('a rename cannot take the name of a removed activity', () => {
-		expect(validateName('Meetings', removed, '1')).toHaveProperty('error');
+		expect(validateName('Meetings', removed, '1')).toEqual({
+			error: 'A removed activity has this name. Add it again to restore it.',
+		});
 	});
 });

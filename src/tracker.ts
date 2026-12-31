@@ -116,7 +116,7 @@ export class Tracker {
 			}
 			const start = floorToMinute(now);
 			const day = dayOf(start);
-			await this.change(await this.notes.findOrCreate(day), (list) =>
+			await this.change(await this.noteFor(day), (list) =>
 				list.push(serializeEntry({ activity: activityId, start })),
 			);
 			await this.host.setRunningDay(day);
@@ -142,7 +142,7 @@ export class Tracker {
 	): Promise<void> {
 		return this.enqueue(async () => {
 			await this.check(day, entry, undefined, now);
-			await this.change(await this.notes.findOrCreate(day), (list) =>
+			await this.change(await this.noteFor(day), (list) =>
 				list.push(serializeEntry(entry)),
 			);
 		});
@@ -201,16 +201,32 @@ export class Tracker {
 			(day, index, all): day is Day =>
 				day !== undefined && all.indexOf(day) === index,
 		);
+		const unreadable: string[] = [];
 		for (const day of days) {
-			const entry = (await this.readFresh(day))?.entries.find(
-				({ end }) => end === undefined,
-			);
+			let entries: Entry[] | undefined;
+			try {
+				entries = (await this.readFresh(day))?.entries;
+			} catch (error) {
+				if (!(error instanceof TrackerError)) {
+					throw error;
+				}
+				unreadable.push(error.message);
+				continue;
+			}
+			const entry = entries?.find(({ end }) => end === undefined);
 			if (entry) {
 				if (day !== stored) {
 					await this.host.setRunningDay(day);
 				}
 				return { day, entry };
 			}
+		}
+		// A note that cannot be read may hold the running entry: keep the
+		// stored day and do not start a second entry next to it.
+		if (unreadable[0]) {
+			throw new TrackerError(
+				`${unreadable[0]} Fix it first, it may hold the running entry.`,
+			);
 		}
 		if (stored) {
 			await this.host.setRunningDay(undefined);
@@ -229,9 +245,10 @@ export class Tracker {
 			const segmentDay = dayOf(segment.start);
 			const finished = { activity: entry.activity, ...segment };
 			await this.change(
-				await this.notes.findOrCreate(segmentDay),
+				await this.noteFor(segmentDay),
 				(list) => {
-					if (!list.some((item) => isSame(item, finished))) {
+					// also an earlier, shorter try of this stop
+					if (!list.some((item) => startsSame(item, finished))) {
 						list.push(serializeEntry(finished));
 					}
 				},
@@ -248,6 +265,18 @@ export class Tracker {
 			}
 		});
 		await this.host.setRunningDay(undefined);
+	}
+
+	/** The note of the day, created if missing. */
+	private async noteFor(day: Day): Promise<TFile> {
+		try {
+			return await this.notes.findOrCreate(day);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			throw new TrackerError(
+				`The note of ${day} cannot be created: ${reason}`,
+			);
+		}
 	}
 
 	/** Rejects a manual entry that cannot be saved, with the reason. */
@@ -277,7 +306,10 @@ export class Tracker {
 		}
 	}
 
-	/** The entries as saved in the note, which can be newer than the index. */
+	/**
+	 * The entries as saved in the note, which can be newer than the index.
+	 * Throws if the note's frontmatter or its `time-entries` cannot be read.
+	 */
 	private async readFresh(day: Day): Promise<ParsedEntries | undefined> {
 		const file = await this.notes.find(day);
 		if (!file) {
@@ -285,14 +317,23 @@ export class Tracker {
 		}
 		const text = await this.app.vault.read(file);
 		const block = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
+		let value: unknown;
 		try {
 			const frontmatter = block ? (parseYaml(block) as unknown) : null;
-			return parseEntries(
-				(frontmatter as Record<string, unknown> | null)?.[ENTRIES_KEY],
-			);
+			value = (frontmatter as Record<string, unknown> | null)?.[
+				ENTRIES_KEY
+			];
 		} catch {
-			return { entries: [], unreadable: 0 };
+			throw new TrackerError(
+				`${file.path} was not changed: its frontmatter cannot be read.`,
+			);
 		}
+		if (value !== undefined && value !== null && !Array.isArray(value)) {
+			throw new TrackerError(
+				`${file.path} was not changed: its ${ENTRIES_KEY} property is not a list.`,
+			);
+		}
+		return parseEntries(value);
 	}
 
 	/** Changes the list item that still holds `original`. */
@@ -345,6 +386,16 @@ export class Tracker {
 			);
 		}
 	}
+}
+
+/** Whether the item is an entry of the same activity and start. */
+function startsSame(item: unknown, entry: Entry): boolean {
+	const parsed = parseEntry(item);
+	return (
+		parsed !== undefined &&
+		parsed.activity === entry.activity &&
+		parsed.start === entry.start
+	);
 }
 
 function isSame(item: unknown, entry: Entry): boolean {

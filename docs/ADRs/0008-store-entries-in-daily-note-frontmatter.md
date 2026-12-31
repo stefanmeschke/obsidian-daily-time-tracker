@@ -35,5 +35,5 @@ time-entries:
 
 - The Properties view cannot edit lists of objects; entries are edited in the panel or in source mode.
 - Notes and queries show activity ids.
-- `processFrontMatter` rewrites the frontmatter: values are kept, comments and formatting are not.
+- `processFrontMatter` rewrites the frontmatter: values are kept, but YAML comments and the original quoting and formatting of the frontmatter are lost on the first write. The text below the frontmatter is not touched.
 - A note whose frontmatter cannot be parsed is not changed, and the user is told.

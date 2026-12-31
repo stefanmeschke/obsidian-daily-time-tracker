@@ -48,10 +48,18 @@ export class PanelView extends ItemView {
 		const { app, plugin } = this;
 		const redrawFor = (...paths: string[]) => {
 			if (paths.some((path) => this.shownPaths.has(path))) {
-				void this.draw();
+				void this.redraw();
 			}
 		};
-		this.registerEvent(plugin.changes.on('change', () => void this.draw()));
+		if (!app.workspace.layoutReady) {
+			// restored at startup: the index can still be empty, once
+			const ref = app.metadataCache.on('resolved', () => {
+				app.metadataCache.offref(ref);
+				void this.redraw();
+			});
+			this.registerEvent(ref);
+		}
+		this.registerEvent(plugin.changes.on('change', () => void this.redraw()));
 		this.registerEvent(
 			app.metadataCache.on('changed', (file) => redrawFor(file.path)),
 		);
@@ -66,20 +74,25 @@ export class PanelView extends ItemView {
 		this.registerEvent(
 			app.workspace.on('active-leaf-change', () => this.checkNewDay()),
 		);
-		this.registerDomEvent(window, 'focus', () => this.checkNewDay());
+		this.registerDomEvent(this.containerEl.win, 'focus', () => this.checkNewDay());
 		this.registerDomEvent(activeDocument, 'visibilitychange', () =>
 			this.checkNewDay(),
 		);
 
 		await this.run(() => plugin.tracker.locateRunning());
-		await this.draw();
+		await this.redraw();
 	}
 
 	/** Shows the new date when the panel followed today and the day changed. */
 	private checkNewDay() {
 		if (!this.pickedDay && this.drawnToday !== dayOf(Date.now())) {
-			void this.draw();
+			void this.redraw();
 		}
+	}
+
+	/** Draws and shows why that failed, if it did. */
+	private redraw() {
+		return this.run(() => this.draw());
 	}
 
 	private async draw() {
@@ -153,7 +166,7 @@ export class PanelView extends ItemView {
 	private drawDayPicker(day: Day, today: Day) {
 		const pick = (picked: Day) => {
 			this.pickedDay = picked === dayOf(Date.now()) ? undefined : picked;
-			void this.draw();
+			void this.redraw();
 		};
 		const pickerEl = this.contentEl.createDiv({
 			cls: 'daily-time-tracker-day',
@@ -289,12 +302,12 @@ export class PanelView extends ItemView {
 						? undefined
 						: timeOnDay(day, form.end, true);
 				if (start === undefined || (form.end !== undefined && end === undefined)) {
-					return 'Enter the start and the end as times.';
+					return 'Enter the start and the end as times that exist on this day.';
 				}
 				try {
 					if (!entry) {
 						if (end === undefined) {
-							return 'Enter the start and the end as times.';
+							return 'Enter the start and the end as times that exist on this day.';
 						}
 						await tracker.addEntry(day, {
 							activity: form.activity,

@@ -1,9 +1,13 @@
 import { evalInObsidian } from 'obsidian-integration-testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { addDays, dayOf, timeOnDay } from '../src/entries';
+import { addDays, timeOnDay } from '../src/entries';
 import {
+	freezeClock,
+	frozenNow,
+	frozenToday,
 	noteEntries,
 	readNote,
+	restoreClock,
 	runningDay,
 	seedActivities,
 	seedDay,
@@ -16,40 +20,15 @@ import {
 	openSettings,
 	pluginId,
 	resetPlugin,
+	restartApp,
 	select,
 	vaultPath,
 } from './plugin';
 
-type FakeableDate = DateConstructor & { realNow?: () => number };
-
-/** Moves the clock of the app a day ahead, as seen by the plugin. */
-function moveClockToTomorrow() {
-	return evalInObsidian({
-		callback: () => {
-			const date = Date as FakeableDate;
-			date.realNow ??= Date.now;
-			const real = date.realNow;
-			Date.now = () => real() + 24 * 3_600_000;
-		},
-		vaultPath: vaultPath(),
-	});
-}
-
-function restoreClock() {
-	return evalInObsidian({
-		callback: () => {
-			const date = Date as FakeableDate;
-			if (date.realNow) {
-				Date.now = date.realNow;
-			}
-		},
-		vaultPath: vaultPath(),
-	});
-}
-
 beforeEach(async () => {
 	await restoreClock();
 	await resetPlugin();
+	await freezeClock(frozenNow);
 	await evalInObsidian({
 		callback: ({ app }) => app.workspace.rightSplit.collapse(),
 		vaultPath: vaultPath(),
@@ -314,7 +293,7 @@ function formOpen() {
 	});
 }
 
-const today = () => dayOf(Date.now());
+const today = () => frozenToday;
 const yesterday = () => addDays(today(), -1);
 const time = (day: string, text: string) => timeOnDay(day, text) ?? 0;
 const march4 = '2026-03-04';
@@ -367,6 +346,24 @@ describe('start and stop from the panel', () => {
 		await expect
 			.poll(async () => (await panelState())?.entries)
 			.toEqual([['Work', '22:00–00:00', '2 h']]);
+	});
+
+	test('shows the running entry again after Obsidian restarts', { timeout: 40_000 }, async () => {
+		const { Work: work = '' } = await seedActivities('Work');
+		await seedDay(yesterday(), [
+			{ activity: work, start: time(yesterday(), '22:00') },
+		]);
+		await seedRunningDay(yesterday());
+		await showPanel();
+		await expect
+			.poll(async () => (await panelState())?.running)
+			.toContain('Work since');
+
+		await restartApp();
+
+		await expect
+			.poll(async () => (await panelState())?.running, { timeout: 10_000 })
+			.toBe(`Work since ${yesterday()} 22:00`);
 	});
 
 	test('switches the activity when another one is selected', async () => {
@@ -827,7 +824,7 @@ describe('update only on changes', () => {
 		expect((await panelState())?.day).toBe(today());
 
 		const tomorrow = addDays(today(), 1);
-		await moveClockToTomorrow();
+		await freezeClock(frozenNow + 24 * 3_600_000);
 		await evalInObsidian({
 			callback: () => {
 				window.dispatchEvent(new Event('focus'));
@@ -843,7 +840,7 @@ describe('update only on changes', () => {
 		await showPanel();
 		await pickDay(march4);
 
-		await moveClockToTomorrow();
+		await freezeClock(frozenNow + 24 * 3_600_000);
 		await evalInObsidian({
 			callback: () => {
 				window.dispatchEvent(new Event('focus'));

@@ -19,5 +19,6 @@ The note is the truth: an entry without `end` is running. The plugin data only k
 
 ## Consequences
 
+- A note whose frontmatter cannot be read may hold the running entry, so the stored day is kept and starting or stopping is refused until the note is fixed.
 - An entry that runs longer than yesterday and has no stored day is not found.
 - With two running entries after a sync conflict, the one at the stored day is stopped; the other stays visible and editable in its day.

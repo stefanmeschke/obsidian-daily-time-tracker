@@ -264,6 +264,13 @@ describe('days and times of day', () => {
 		);
 	});
 
+	test('rejects a time that clocks skip when they move forward', () => {
+		expect(timeOnDay('2026-03-29', '02:30')).toBeUndefined();
+		expect(timeOnDay('2026-03-29', '03:30')).toBe(
+			at('2026-03-29T03:30+02:00'),
+		);
+	});
+
 	test.each(['', '9:00', '24:00', '09:60', 'ab:cd'])(
 		'rejects the time "%s"',
 		(text) => {

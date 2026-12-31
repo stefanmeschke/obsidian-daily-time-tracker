@@ -53,7 +53,8 @@ export function formatTime(time: number): string {
 
 /**
  * The time on the day for `HH:mm`, or `undefined` if the text is not a time.
- * With `endOfDay`, 00:00 means the midnight that ends the day.
+ * With `endOfDay`, 00:00 means the midnight that ends the day. A time that
+ * clocks skip on that day, such as 02:30 when they move forward, is not valid.
  */
 export function timeOnDay(
 	day: Day,
@@ -72,7 +73,9 @@ export function timeOnDay(
 	}
 	const date = new Date(start);
 	date.setHours(hours, minutes);
-	return date.getTime();
+	return date.getHours() === hours && date.getMinutes() === minutes
+		? date.getTime()
+		: undefined;
 }
 
 export function floorToMinute(time: number): number {

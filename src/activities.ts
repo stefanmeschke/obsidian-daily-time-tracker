@@ -35,14 +35,18 @@ export function validateName(
 		return { error: 'Enter a name.' };
 	}
 
-	const taken = activities.some(
+	const same = activities.filter(
 		(activity) =>
 			activity.id !== id &&
-			(id !== undefined || !activity.archived) &&
 			activity.name.toLowerCase() === name.toLowerCase(),
 	);
-	return taken
-		? { error: 'An activity with this name already exists.' }
+	if (same.some((activity) => !activity.archived)) {
+		return { error: 'An activity with this name already exists.' };
+	}
+	return id !== undefined && same.length > 0
+		? {
+				error: 'A removed activity has this name. Add it again to restore it.',
+			}
 		: { name };
 }
 
