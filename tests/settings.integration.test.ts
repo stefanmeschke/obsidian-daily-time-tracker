@@ -1,5 +1,6 @@
 import { evalInObsidian } from 'obsidian-integration-testing';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { dayTargets } from './notes';
 import {
 	addActivity,
 	dialogError,
@@ -170,5 +171,167 @@ describe('persist activities', () => {
 		await openSettings();
 
 		await expect.poll(listedNames).toEqual(['Support']);
+	});
+});
+
+const HOUR = 3_600_000;
+/** Monday to Sunday of one week. */
+const week = [15, 16, 17, 18, 19, 20, 21].map((date) => `2026-06-${date}`);
+
+async function targetsInHours() {
+	return (await dayTargets(week)).map((target) => target / HOUR);
+}
+
+function storedTarget() {
+	return evalInObsidian({
+		input: { pluginId },
+		callback: ({ app, pluginId }) => {
+			const { weeklyHours, workingDays } = (
+				app as unknown as {
+					plugins: {
+						plugins: Record<
+							string,
+							{
+								settings: {
+									weeklyHours: number;
+									workingDays: number[];
+								};
+							}
+						>;
+					};
+				}
+			).plugins.plugins[pluginId]?.settings ?? {
+				weeklyHours: 0,
+				workingDays: [],
+			};
+			return { weeklyHours, workingDays };
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+/** Types the text into the weekly hours field. */
+async function enterWeeklyHours(text: string) {
+	await evalInObsidian({
+		input: { text },
+		callback: ({ text }) => {
+			const input = Array.from(
+				document.querySelectorAll('.mod-settings .setting-item'),
+			)
+				.find(
+					(row) =>
+						row.querySelector('.setting-item-name')?.textContent ===
+						'Weekly hours',
+				)
+				?.querySelector('input');
+			if (!input) {
+				throw new Error('No weekly hours field');
+			}
+			input.focus();
+			input.select();
+			document.execCommand('insertText', false, text);
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+/** Leaves the weekly hours field and returns what it shows then. */
+function leaveWeeklyHours() {
+	return evalInObsidian({
+		callback: () => {
+			const input = document.querySelector<HTMLInputElement>(
+				'.mod-settings .setting-item input[type="text"]',
+			);
+			input?.blur();
+			return input?.value ?? null;
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+async function toggleDay(name: string) {
+	await evalInObsidian({
+		input: { name },
+		callback: async ({ lib, name }) => {
+			const element = Array.from(
+				document.querySelectorAll('.mod-settings .setting-item'),
+			)
+				.find(
+					(row) =>
+						row.querySelector('.setting-item-name')?.textContent ===
+						name,
+				)
+				?.querySelector<HTMLElement>('.checkbox-container');
+			if (!element) {
+				throw new Error(`No toggle for ${name}`);
+			}
+			await lib.clickElement({ element });
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
+describe('set the target', () => {
+	test('has a target of 8 h from Monday to Friday by default', async () => {
+		expect(await storedTarget()).toEqual({
+			weeklyHours: 40,
+			workingDays: [1, 2, 3, 4, 5],
+		});
+		expect(await targetsInHours()).toEqual([8, 8, 8, 8, 8, 0, 0]);
+	});
+
+	test('spreads part time hours over the chosen days', async () => {
+		await enterWeeklyHours('24');
+		await toggleDay('Thursday');
+		await toggleDay('Friday');
+
+		await expect
+			.poll(storedTarget)
+			.toEqual({ weeklyHours: 24, workingDays: [1, 2, 3] });
+		expect(await targetsInHours()).toEqual([8, 8, 8, 0, 0, 0, 0]);
+	});
+
+	test('adds a working day in order', async () => {
+		await toggleDay('Saturday');
+
+		await expect
+			.poll(storedTarget)
+			.toEqual({ weeklyHours: 40, workingDays: [1, 2, 3, 4, 5, 6] });
+	});
+
+	test.each(['-5', 'abc', '', '200'])(
+		'keeps the previous hours when "%s" is entered',
+		async (text) => {
+			await enterWeeklyHours('30');
+			await expect.poll(storedTarget).toMatchObject({ weeklyHours: 30 });
+
+			await enterWeeklyHours(text);
+
+			expect(await storedTarget()).toMatchObject({ weeklyHours: 30 });
+			expect(await leaveWeeklyHours()).toBe('30');
+		},
+	);
+
+	test('keeps the last working day', async () => {
+		for (const name of ['Tuesday', 'Wednesday', 'Thursday', 'Friday']) {
+			await toggleDay(name);
+		}
+		await expect
+			.poll(storedTarget)
+			.toMatchObject({ workingDays: [1] });
+
+		await toggleDay('Monday');
+
+		expect(await storedTarget()).toMatchObject({ workingDays: [1] });
+		expect(await targetsInHours()).toEqual([40, 0, 0, 0, 0, 0, 0]);
+	});
+
+	test('keeps the target after Obsidian restarts', { timeout: 30_000 }, async () => {
+		await enterWeeklyHours('24');
+		await expect.poll(storedTarget).toMatchObject({ weeklyHours: 24 });
+
+		await restartApp();
+
+		expect(await storedTarget()).toMatchObject({ weeklyHours: 24 });
 	});
 });

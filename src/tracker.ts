@@ -1,5 +1,14 @@
 import { type App, parseYaml, type TFile } from 'obsidian';
 import type { Activity } from './activities';
+import {
+	type DayFacts,
+	type Target,
+	type WeekTotal,
+	dayTarget,
+	periodDays,
+	recentBalance,
+	weekTotal,
+} from './balance';
 import { DailyNotes } from './daily-notes';
 import {
 	type Day,
@@ -14,11 +23,15 @@ import {
 	parseEntry,
 	serializeEntry,
 	splitAtMidnight,
+	totalDuration,
 	validateEntry,
 } from './entries';
 
 /** The frontmatter property of the daily note that holds the entries. */
 const ENTRIES_KEY = 'time-entries';
+
+/** The frontmatter property of the daily note that marks the day as off. */
+const DAY_OFF_KEY = 'day-off';
 
 /** A failure with a reason that can be shown to the user as it is. */
 export class TrackerError extends Error {}
@@ -29,11 +42,21 @@ export interface TrackerHost {
 	/** The day of the note that holds the running entry, if known. */
 	runningDay(): Day | undefined;
 	setRunningDay(day: Day | undefined): Promise<void>;
+	/** The weekly hours and working days. */
+	target(): Target;
 }
 
 export interface DayEntries extends ParsedEntries {
 	/** `null` if the day has no daily note. */
 	file: TFile | null;
+	/** Whether the note marks the day as off. */
+	dayOff: boolean;
+}
+
+export interface WorkBalance {
+	week: WeekTotal;
+	/** Worked time minus target over the recent weeks, up to yesterday. */
+	balance: number;
 }
 
 export interface RunningEntry {
@@ -71,13 +94,80 @@ export class Tracker {
 	 * most and never creates it.
 	 */
 	async readDay(day: Day): Promise<DayEntries> {
-		const file = await this.notes.find(day);
+		return this.readFile(await this.notes.find(day));
+	}
+
+	/** Where the notes of the days are, or would be. */
+	notePaths(days: readonly Day[]): Promise<string[]> {
+		return this.notes.paths(days);
+	}
+
+	private readFile(file: TFile | null): DayEntries {
 		if (!file) {
-			return { file, entries: [], unreadable: 0 };
+			return { file, dayOff: false, entries: [], unreadable: 0 };
 		}
 		const frontmatter = this.app.metadataCache.getFileCache(file)
 			?.frontmatter as Record<string, unknown> | undefined;
-		return { file, ...parseEntries(frontmatter?.[ENTRIES_KEY]) };
+		return {
+			file,
+			dayOff: frontmatter?.[DAY_OFF_KEY] === true,
+			...parseEntries(frontmatter?.[ENTRIES_KEY]),
+		};
+	}
+
+	/** The target of the day: 0 on a day off or a day that is not a working day. */
+	async readDayTarget(day: Day): Promise<number> {
+		const { dayOff } = await this.readDay(day);
+		return dayTarget(day, this.host.target(), dayOff);
+	}
+
+	/**
+	 * The week total and the balance as of today, from the notes of the weeks
+	 * that they cover (at most 35). Nothing is stored.
+	 */
+	async readWorkBalance(today = dayOf(Date.now())): Promise<WorkBalance> {
+		const days = periodDays(today);
+		const paths = await this.notes.paths(days);
+		const facts = new Map<Day, DayFacts>(
+			days.map((day, index) => {
+				const { dayOff, entries } = this.readFile(
+					this.app.vault.getFileByPath(paths[index] ?? ''),
+				);
+				return [
+					day,
+					{
+						worked: totalDuration(entries),
+						hasEntries: entries.length > 0,
+						off: dayOff,
+					},
+				];
+			}),
+		);
+		const target = this.host.target();
+		return {
+			week: weekTotal(today, target, facts),
+			balance: recentBalance(today, target, facts),
+		};
+	}
+
+	/**
+	 * Marks the day as off, which creates its note if it is missing, or removes
+	 * the mark, which never creates a note.
+	 */
+	setDayOff(day: Day, off: boolean): Promise<void> {
+		return this.enqueue(async () => {
+			const file = off ? await this.noteFor(day) : await this.notes.find(day);
+			if (!file) {
+				return;
+			}
+			await this.edit(file, (frontmatter) => {
+				if (off) {
+					frontmatter[DAY_OFF_KEY] = true;
+				} else {
+					delete frontmatter[DAY_OFF_KEY];
+				}
+			});
+		});
 	}
 
 	/** The running entry, found through the stored day, without a search. */
@@ -356,26 +446,31 @@ export class Tracker {
 	}
 
 	/** Changes the list of entries in the note, or nothing if that fails. */
-	private async change(file: TFile, change: (list: unknown[]) => void) {
+	private change(file: TFile, change: (list: unknown[]) => void) {
+		return this.edit(file, (frontmatter) => {
+			const value = frontmatter[ENTRIES_KEY];
+			if (
+				value !== undefined &&
+				value !== null &&
+				!Array.isArray(value)
+			) {
+				throw new TrackerError(
+					`${file.path} was not changed: its ${ENTRIES_KEY} property is not a list.`,
+				);
+			}
+			const list = (value ?? []) as unknown[];
+			change(list);
+			frontmatter[ENTRIES_KEY] = list;
+		});
+	}
+
+	/** Changes the frontmatter of the note, or nothing if that fails. */
+	private async edit(
+		file: TFile,
+		change: (frontmatter: Record<string, unknown>) => void,
+	) {
 		try {
-			await this.app.fileManager.processFrontMatter(
-				file,
-				(frontmatter: Record<string, unknown>) => {
-					const value = frontmatter[ENTRIES_KEY];
-					if (
-						value !== undefined &&
-						value !== null &&
-						!Array.isArray(value)
-					) {
-						throw new TrackerError(
-							`${file.path} was not changed: its ${ENTRIES_KEY} property is not a list.`,
-						);
-					}
-					const list = (value ?? []) as unknown[];
-					change(list);
-					frontmatter[ENTRIES_KEY] = list;
-				},
-			);
+			await this.app.fileManager.processFrontMatter(file, change);
 		} catch (error) {
 			if (error instanceof TrackerError) {
 				throw error;

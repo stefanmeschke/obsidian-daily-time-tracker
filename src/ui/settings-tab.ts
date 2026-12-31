@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
+import { App, PluginSettingTab, type Setting, type SettingDefinitionItem } from 'obsidian';
 import {
 	type Activity,
 	activeActivities,
@@ -6,8 +6,19 @@ import {
 	removeActivity,
 	validateName,
 } from '../activities';
+import { type Target, type Weekday, WEEKDAYS, parseWeeklyHours } from '../balance';
 import type DailyTimeTrackerPlugin from '../main';
 import { ActivityNameModal } from './activity-name-modal';
+
+const WEEKDAY_NAMES = [
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday',
+	'Sunday',
+];
 
 export class SettingsTab extends PluginSettingTab {
 	constructor(
@@ -49,7 +60,69 @@ export class SettingsTab extends PluginSettingTab {
 					},
 				})),
 			},
+			...this.targetDefinitions(),
 		];
+	}
+
+	private targetDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				type: 'group',
+				heading: 'Work balance',
+				items: [
+					{
+						name: 'Weekly hours',
+						desc: 'The target of a week, shared by its working days.',
+						render: (setting) => {
+							setting.addText((text) => {
+								const stored = () =>
+									String(this.plugin.settings.weeklyHours);
+								text.setValue(stored()).onChange((value) => {
+									const weeklyHours = parseWeeklyHours(value);
+									if (weeklyHours !== undefined) {
+										void this.saveTarget({ weeklyHours });
+									}
+								});
+								// an invalid text was not saved: show what is kept
+								text.inputEl.addEventListener('blur', () =>
+									text.setValue(stored()),
+								);
+							});
+						},
+					},
+					...WEEKDAYS.map((weekday) => ({
+						name: WEEKDAY_NAMES[weekday - 1] ?? '',
+						render: (setting: Setting) => {
+							setting.addToggle((toggle) =>
+								toggle
+									.setValue(
+										this.plugin.settings.workingDays.includes(weekday),
+									)
+									.onChange((on) => {
+										const days = this.plugin.settings.workingDays.filter(
+											(day) => day !== weekday,
+										);
+										const workingDays: Weekday[] = on
+											? [...days, weekday].sort()
+											: days;
+										if (workingDays.length === 0) {
+											// the last working day stays
+											toggle.setValue(true);
+											return;
+										}
+										void this.saveTarget({ workingDays });
+									}),
+							);
+						},
+					})),
+				],
+			},
+		];
+	}
+
+	private async saveTarget(change: Partial<Target>) {
+		const { weeklyHours, workingDays } = this.plugin.settings;
+		await this.plugin.saveTarget({ weeklyHours, workingDays, ...change });
 	}
 
 	/** Asks for a name to add an activity, or to rename the given one. */

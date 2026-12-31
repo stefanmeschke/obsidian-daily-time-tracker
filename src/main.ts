@@ -1,5 +1,6 @@
 import { Events, Plugin } from 'obsidian';
 import type { Activity } from './activities';
+import { isValidTarget, type Target } from './balance';
 import type { Day } from './entries';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 import { Tracker } from './tracker';
@@ -9,7 +10,7 @@ import { SettingsTab } from './ui/settings-tab';
 export default class DailyTimeTrackerPlugin extends Plugin {
 	settings!: Settings;
 	tracker!: Tracker;
-	/** Triggers `change` when the activities or the running entry changed. */
+	/** Triggers `change` when the activities, the target or the running entry changed. */
 	readonly changes = new Events();
 
 	async onload() {
@@ -18,6 +19,7 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 			activities: () => this.settings.activities,
 			runningDay: () => this.settings.running?.date,
 			setRunningDay: (day) => this.saveRunningDay(day),
+			target: () => this.settings,
 		});
 		this.addSettingTab(new SettingsTab(this.app, this));
 		registerPanel(this);
@@ -30,6 +32,15 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 
 	async saveActivities(activities: Activity[]) {
 		await this.save({ ...this.settings, activities });
+	}
+
+	/** Saves the weekly hours and working days. Throws if they are not valid. */
+	async saveTarget(target: Target) {
+		if (!isValidTarget(target)) {
+			throw new Error('The target needs 0 to 168 weekly hours and a working day.');
+		}
+		const { weeklyHours, workingDays } = target;
+		await this.save({ ...this.settings, weeklyHours, workingDays });
 	}
 
 	private async saveRunningDay(day: Day | undefined) {

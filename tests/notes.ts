@@ -182,6 +182,19 @@ export function runningDay() {
 	});
 }
 
+/** The targets of the days in milliseconds, from the settings and the day-off marks. */
+export function dayTargets(days: readonly string[]) {
+	return evalInObsidian({
+		input: { pluginId, days },
+		callback: async ({ app, pluginId, days }) => {
+			const { tracker } = (app as unknown as AppWithPlugins).plugins
+				.plugins[pluginId] as Plugin;
+			return Promise.all(days.map((day) => tracker.readDayTarget(day)));
+		},
+		vaultPath: vaultPath(),
+	});
+}
+
 export type Outcome<T> = { value: T } | { error: string };
 
 /** Calls a method of the tracker and returns its result or its error message. */
@@ -192,7 +205,8 @@ export function track<T = unknown>(
 		| 'locateRunning'
 		| 'addEntry'
 		| 'updateEntry'
-		| 'deleteEntry',
+		| 'deleteEntry'
+		| 'setDayOff',
 	...args: unknown[]
 ) {
 	return evalInObsidian({
