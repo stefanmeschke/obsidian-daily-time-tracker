@@ -7,7 +7,7 @@
 
 ## 2. Activities
 
-- [ ] 2.1 Archive on removal and restore on add, hide archived ones in settings; update unit and settings integration tests for the activity-settings scenarios except "Old entries"
+- [x] 2.1 Archive on removal and restore on add, hide archived ones in settings; update unit and settings integration tests for the activity-settings scenarios except "Old entries"
 
 ## 3. Daily notes and tracking
 

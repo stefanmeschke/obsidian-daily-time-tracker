@@ -1,5 +1,11 @@
 import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { type Activity, validateName } from '../activities';
+import {
+	type Activity,
+	activeActivities,
+	addActivity,
+	removeActivity,
+	validateName,
+} from '../activities';
 import type DailyTimeTrackerPlugin from '../main';
 import { ActivityNameModal } from './activity-name-modal';
 
@@ -12,19 +18,25 @@ export class SettingsTab extends PluginSettingTab {
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
+		const activities = activeActivities(this.plugin.settings.activities);
 		return [
 			{
 				type: 'list',
 				heading: 'Activities',
 				emptyState: 'No activities yet.',
 				addItem: { name: 'Add activity', action: () => this.edit() },
-				onDelete: (index) =>
-					void this.save(
-						this.plugin.settings.activities.filter(
-							(_, i) => i !== index,
-						),
-					),
-				items: this.plugin.settings.activities.map((activity) => ({
+				onDelete: (index) => {
+					const activity = activities[index];
+					if (activity) {
+						void this.save(
+							removeActivity(
+								this.plugin.settings.activities,
+								activity.id,
+							),
+						);
+					}
+				},
+				items: activities.map((activity) => ({
 					id: activity.id,
 					name: activity.name,
 					render: (setting) => {
@@ -48,23 +60,26 @@ export class SettingsTab extends PluginSettingTab {
 			activity?.name ?? '',
 			(input) => {
 				const { activities } = this.plugin.settings;
-				const result = validateName(input, activities, activity?.id);
+				if (!activity) {
+					const result = addActivity(input, activities, () =>
+						window.crypto.randomUUID(),
+					);
+					if ('error' in result) {
+						return result.error;
+					}
+					void this.save(result.activities);
+					return undefined;
+				}
+
+				const result = validateName(input, activities, activity.id);
 				if ('error' in result) {
 					return result.error;
 				}
-
 				const { name } = result;
 				void this.save(
-					activity
-						? activities.map((other) =>
-								other.id === activity.id
-									? { ...other, name }
-									: other,
-							)
-						: [
-								...activities,
-								{ id: window.crypto.randomUUID(), name },
-							],
+					activities.map((other) =>
+						other.id === activity.id ? { ...other, name } : other,
+					),
 				);
 				return undefined;
 			},
