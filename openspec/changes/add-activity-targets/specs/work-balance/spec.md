@@ -6,7 +6,7 @@
 
 ### Requirement: Mark a day off
 **Reason**: Days are no longer free as a whole.
-**Migration**: Mark the day free per activity. Existing `day-off` properties are ignored.
+**Migration**: Mark the day free per activity. Existing `day-off` properties are ignored and can be removed with `mise run vault:remove-day-off`.
 
 ### Requirement: Show the current week
 **Reason**: No overall target exists.
