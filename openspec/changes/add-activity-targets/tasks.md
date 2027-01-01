@@ -17,11 +17,7 @@
 - [ ] 3.3 Add the bulk action to the panel and as "Set free period", with integration tests
 - [ ] 3.4 Update the API, `docs/api.md` with its examples, and the README, with tests
 
-## 4. Vault cleanup
+## 4. Wrap-up
 
-- [ ] 4.1 Add the `vault:remove-day-off` mise task, with tests against a temporary vault, and document it in the README
-
-## 5. Wrap-up
-
-- [ ] 5.1 Update the project context in `openspec/config.yaml`, which still says booking time is not built
-- [ ] 5.2 Record the significant decisions actually made as ADRs in `docs/ADRs/`, superseding 0012 if needed
+- [ ] 4.1 Update the project context in `openspec/config.yaml`, which still says booking time is not built
+- [ ] 4.2 Record the significant decisions actually made as ADRs in `docs/ADRs/`, superseding 0012 if needed
