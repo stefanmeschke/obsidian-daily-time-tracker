@@ -80,7 +80,7 @@ For each activity with a weekly time that is not removed, the panel SHALL show t
 ### Requirement: Show the recent balance
 The panel SHALL show for each activity with a target its finished time minus target. A distributed target SHALL count the current week up to yesterday and the 4 weeks before it. A week-only target SHALL count the 4 weeks before the current one. Days, or weeks for a week-only target, before the first in the period with an entry or free mark of that activity SHALL NOT count. A limit SHALL have no balance.
 
-#### Scenario: Distributed
+#### Scenario: Overtime and missing time
 - **WHEN** the counted days of a target of 8 h per day have 9 h, 6 h and 8 h
 - **THEN** its balance is -1 h
 
@@ -95,6 +95,14 @@ The panel SHALL show for each activity with a target its finished time minus tar
 #### Scenario: Recently started
 - **WHEN** a week-only target of 3 h has its first entry of 4 h in the previous week
 - **THEN** its balance is +1 h
+
+#### Scenario: Free day
+- **WHEN** 3 h are worked on a day on which the activity is marked free
+- **THEN** its balance includes +3 h
+
+#### Scenario: Older than the period
+- **WHEN** an entry is changed in a week before the period
+- **THEN** the balance does not change
 
 #### Scenario: Limit
 - **WHEN** an activity has a limit

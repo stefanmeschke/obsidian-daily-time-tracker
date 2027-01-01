@@ -48,7 +48,7 @@ The API SHALL start an activity by id or name, stop the running entry, and mark 
 - **WHEN** a script starts an activity that does not exist or was removed
 - **THEN** the call fails and nothing changes
 
-#### Scenario: Free mark
+#### Scenario: Day off
 - **WHEN** a script marks "Work" free on a day and then unmarks it
 - **THEN** the note follows
 
