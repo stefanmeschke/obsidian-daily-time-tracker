@@ -63,6 +63,13 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 		await this.save({ ...this.settings, activities });
 	}
 
+	async saveApplied(id: string, day: Day) {
+		await this.save({
+			...this.settings,
+			migrations: { ...this.settings.migrations, [id]: day },
+		});
+	}
+
 	private async saveRunningDay(day: Day | undefined) {
 		const { running: _, ...rest } = this.settings;
 		await this.save(day ? { ...rest, running: { date: day } } : rest);

@@ -26,6 +26,12 @@ interface Moment {
 
 const moment = obsidianMoment as unknown as (time?: number) => Moment;
 
+const parseDate = obsidianMoment as unknown as (
+	text: string,
+	format: string,
+	strict: boolean,
+) => Moment & { isValid(): boolean };
+
 /**
  * Finds and creates daily notes the way the core Daily notes plugin does.
  * Obsidian has no public API for it, so this reads the plugin's settings file.
@@ -43,6 +49,21 @@ export class DailyNotes {
 	async paths(days: readonly Day[]): Promise<string[]> {
 		const config = await this.config();
 		return days.map((day) => notePath(config, day));
+	}
+
+	/** The notes in the vault whose path is that of a daily note. */
+	async all(): Promise<TFile[]> {
+		const { folder, format } = await this.config();
+		const root = folder ? `${normalizePath(folder)}/` : '';
+		return this.app.vault.getMarkdownFiles().filter(({ path }) => {
+			if (!path.startsWith(root)) {
+				return false;
+			}
+			const name = path.slice(root.length, -'.md'.length);
+			// written back, it must give the same path again
+			const date = parseDate(name, format, true);
+			return date.isValid() && date.format(format) === name;
+		});
 	}
 
 	/** The note of the day, or `null`. Never creates it. */

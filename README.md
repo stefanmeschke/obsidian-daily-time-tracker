@@ -45,6 +45,12 @@ The plugin finds daily notes by the folder and date format of the core **Daily n
 
 Free activities are stored as a list of activity ids in the `activities-off` property of the day's daily note, next to the entries. A `day-off` property of earlier versions is ignored.
 
+## Migrations
+
+**Settings → Daily Time Tracker → Migrations** updates data of earlier versions. Nothing changes on its own: select **Dry run** to see the affected notes, then **Apply**. Back up your vault first, as there is no undo. A migration can be applied successfully only once.
+
+- **Remove the day-off property:** removes `day-off` from daily notes. With exactly one activity, each day off becomes a free day of it; otherwise it is dropped.
+
 ## Development
 
 1. Install the tools as described in [CONTRIBUTING.md](CONTRIBUTING.md#setup), then run `mise deps`.

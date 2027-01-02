@@ -8,6 +8,8 @@ export interface Settings {
 	 * Missing when nothing runs.
 	 */
 	running?: { date: Day };
+	/** The day on which each applied migration was applied, by its id. */
+	migrations?: Record<string, Day>;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
