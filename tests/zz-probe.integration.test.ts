@@ -78,43 +78,46 @@ async function observe(name: string) {
 	process.stdout.write(`PROBE ${name} ${JSON.stringify(states)}\n`);
 }
 
-const variants: [string, () => Promise<void>][] = [
-	['immediately', async () => {}],
-	['after-1s', () => sleep(1000)],
-	['after-3s', () => sleep(3000)],
-	[
-		'collapsed-and-saved',
-		async () => {
-			await evalInObsidian({
-				callback: ({ app }) => app.workspace.rightSplit.collapse(),
-				vaultPath: vaultPath(),
-			});
-			await sleep(3000);
+test('probe obsidian internals', async () => {
+	const source = await evalInObsidian({
+		callback: ({ app }) => {
+			const internal = app as unknown as {
+				commands: { commands: Record<string, { callback?: () => unknown }> };
+				workspace: Record<string, unknown>;
+			};
+			return {
+				reload: String(internal.commands.commands['app:reload']?.callback),
+				requestSaveLayout: String(internal.workspace['requestSaveLayout']),
+				saveLayout: String(internal.workspace['saveLayout']),
+				run: String((internal.workspace['requestSaveLayout'] as { run?: unknown }).run),
+			};
 		},
-	],
-];
+		vaultPath: vaultPath(),
+	});
+	process.stdout.write(`PROBE source ${JSON.stringify(source)}\n`);
+});
 
-for (const [name, before] of variants) {
-	for (let run = 1; run <= 4; run++) {
-		test(`probe ${name} ${run}`, { timeout: 60_000 }, async () => {
-			await prepare();
-			await before();
-			process.stdout.write(`PROBE ${name} before ${JSON.stringify(await snapshot())}\n`);
-			await restartApp();
-			await observe(name);
-			if (name === 'collapsed-and-saved') {
-				await evalInObsidian({
-					callback: ({ app }) => app.workspace.rightSplit.expand(),
-					vaultPath: vaultPath(),
-				});
-				await observe(`${name}-expanded`);
-			}
-		});
-	}
+/** The steps of the flaky test, many times. */
+for (let run = 1; run <= 120; run++) {
+	test(`probe replica ${run}`, { timeout: 60_000 }, async () => {
+		await prepare();
+		const before = await snapshot();
+		await restartApp();
+		try {
+			await vi.waitFor(
+				async () => {
+					if (!(await snapshot()).running) throw new Error('not shown');
+				},
+				{ timeout: 5000 },
+			);
+		} catch {
+			process.stdout.write(`PROBE replica-failed ${run} ${JSON.stringify({ before, after: await snapshot() })}\n`);
+		}
+	});
 }
 
 /** The note changes while the app restarts, as a sync does while it is closed. */
-for (let run = 1; run <= 6; run++) {
+for (let run = 1; run <= 3; run++) {
 	test(`probe stale-index ${run}`, { timeout: 60_000 }, async () => {
 		const { Work: work = '' } = await seedActivities('Work');
 		const yesterday = addDays(frozenToday, -1);
@@ -145,5 +148,19 @@ for (let run = 1; run <= 6; run++) {
 		});
 		await restartApp();
 		await observe('stale-index');
+		const truth = await evalInObsidian({
+			input: { path: `${yesterday}.md` },
+			callback: async ({ app, path }) => {
+				const file = app.vault.getFileByPath(path);
+				const { tracker } = (app as unknown as { plugins: { plugins: Record<string, { tracker: { readRunning(): Promise<unknown> } }> } }).plugins.plugins['daily-time-tracker']!;
+				return {
+					note: file ? await app.vault.adapter.read(path) : null,
+					indexed: file ? (app.metadataCache.getFileCache(file)?.frontmatter ?? null) : null,
+					readRunning: (await tracker.readRunning()) ?? null,
+				};
+			},
+			vaultPath: vaultPath(),
+		});
+		process.stdout.write(`PROBE stale-truth ${JSON.stringify(truth)}\n`);
 	});
 }
