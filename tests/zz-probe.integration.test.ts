@@ -50,7 +50,7 @@ function snapshot() {
 	});
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function prepare() {
 	const { Work: work = '' } = await seedActivities('Work');
