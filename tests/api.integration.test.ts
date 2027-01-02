@@ -33,7 +33,7 @@ const HOUR = 3_600_000;
 
 /** Seeds the activities and returns their ids, for the names used in these tests. */
 async function seedActivities(
-	...activities: ({ name: string; archived?: true } | string)[]
+	...activities: Parameters<typeof seedActivityIds>
 ) {
 	return (await seedActivityIds(...activities)) as Record<
 		'Work' | 'Support' | 'Old',
