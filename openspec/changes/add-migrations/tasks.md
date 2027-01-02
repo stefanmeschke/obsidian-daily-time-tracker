@@ -7,7 +7,7 @@
 
 ## 2. First migration
 
-- [ ] 2.1 Remove `day-off` from daily notes, with integration tests
+- [ ] 2.1 Remove `day-off` from daily notes, converting it to a free mark if there is exactly one activity, with integration tests
 - [ ] 2.2 Document migrations in the README
 
 ## 3. Wrap-up

@@ -42,11 +42,23 @@ A successfully applied migration SHALL NOT offer a dry run or apply again, also 
 - **THEN** the user is told which, and the migration stays pending
 
 ### Requirement: Remove the old day-off property
-A migration SHALL remove the `day-off` frontmatter property from daily notes, located by the core Daily notes settings, and leave everything else unchanged.
+A migration SHALL remove the `day-off` frontmatter property from daily notes, located by the core Daily notes settings. If exactly one activity is not removed, it SHALL add that activity to the `activities-off` list of each note where `day-off` was set. It SHALL leave everything else unchanged. The dry run SHALL say for each note whether a free mark is added.
 
-#### Scenario: Daily note
-- **WHEN** a daily note has `day-off`, other properties and text, and the migration is applied
+#### Scenario: One activity
+- **WHEN** "Work" is the only activity, a daily note has `day-off` set and the migration is applied
+- **THEN** `day-off` is gone, `activities-off` holds "Work" and the rest is unchanged
+
+#### Scenario: Several activities
+- **WHEN** "Work" and "Study" exist and the migration is applied
 - **THEN** only `day-off` is gone
+
+#### Scenario: No activity
+- **WHEN** there is no activity and the migration is applied
+- **THEN** only `day-off` is gone
+
+#### Scenario: Removed activities
+- **WHEN** "Work" exists and "Support" was removed
+- **THEN** "Work" counts as the only activity
 
 #### Scenario: Other notes
 - **WHEN** a note that is not a daily note has `day-off`
