@@ -1,11 +1,11 @@
 import type { Activity } from './activities';
-import { dayTarget } from './balance';
+import { balanceMinutes, dayShare, hasShare, type Weekday } from './balance';
 import {
 	type Day,
 	type Entry,
-	addDays,
 	dayOf,
 	dayStart,
+	daysBetween,
 	formatTimestamp,
 	MINUTE,
 	totalDuration,
@@ -13,13 +13,33 @@ import {
 import type DailyTimeTrackerPlugin from './main';
 import { TrackerError } from './tracker';
 
-/** The most days one `getDays` call reads, as it reads one note per day. */
-const MAX_RANGE_DAYS = 366;
-
 export interface ApiActivity {
 	id: string;
 	name: string;
 	removed: boolean;
+	weekly: ApiWeeklyTime | null;
+}
+
+export interface ApiWeeklyTime {
+	minutes: number;
+	kind: 'target' | 'limit';
+	spread: 'week' | 'distributed';
+	/** Monday is 1. Empty if not distributed. */
+	weekdays: Weekday[];
+}
+
+/** A distributed activity on a day. */
+export interface ApiShare {
+	activityId: string;
+	/** 0 if free or not one of the weekdays. */
+	minutes: number;
+	free: boolean;
+}
+
+export interface ApiBalance {
+	activityId: string;
+	activityName: string;
+	minutes: number;
 }
 
 export interface ApiEntry {
@@ -40,8 +60,8 @@ export interface ApiDay {
 	entries: ApiEntry[];
 	/** Finished entries only. */
 	workedMinutes: number;
-	targetMinutes: number;
-	dayOff: boolean;
+	/** One item per distributed activity that is not removed. */
+	shares: ApiShare[];
 	/** Items of the day's note that could not be read. They are not in `entries` or `workedMinutes`. */
 	unreadable: number;
 }
@@ -56,10 +76,10 @@ export interface PluginApi {
 	getActivities(): ApiActivity[];
 	getDays(from: string, to: string): Promise<ApiDay[]>;
 	getRunning(): Promise<ApiEntry | null>;
-	getBalance(): Promise<number>;
+	getBalance(): Promise<ApiBalance[]>;
 	start(idOrName: string): Promise<void>;
 	stop(): Promise<void>;
-	setDayOff(date: string, off: boolean): Promise<void>;
+	setFree(date: string, idOrName: string, free: boolean): Promise<void>;
 }
 
 /**
@@ -86,23 +106,46 @@ export function createApi(plugin: DailyTimeTrackerPlugin): PluginApi {
 		version: 1 as const,
 
 		getActivities: () =>
-			activities().map(({ id, name, archived }) => ({
+			activities().map(({ id, name, archived, weekly }) => ({
 				id,
 				name,
 				removed: archived === true,
+				weekly: weekly
+					? {
+							minutes: weekly.hours * 60,
+							kind: weekly.kind,
+							spread: weekly.spread,
+							weekdays:
+								weekly.spread === 'distributed'
+									? [...weekly.weekdays]
+									: [],
+						}
+					: null,
 			})),
 
 		async getDays(from: string, to: string) {
-			const days = daysBetween(from, to);
+			const days = daysBetween(
+				parseDay(from, 'start date'),
+				parseDay(to, 'end date'),
+			);
+			if (typeof days === 'string') {
+				throw new TrackerError(days);
+			}
 			const read = await tracker.readDays(days);
 			return days.map((day, index): ApiDay => {
-				const { entries, dayOff, unreadable } = read[index]!;
+				const { entries, free, unreadable } = read[index]!;
 				return {
 					date: day,
 					entries: entries.map(toEntry),
 					workedMinutes: totalDuration(entries) / MINUTE,
-					targetMinutes: dayTarget(day, plugin.settings, dayOff) / MINUTE,
-					dayOff,
+					shares: tracker.distributed().map(({ id, weekly }) => {
+						const isFree = free.includes(id) && hasShare(day, weekly);
+						return {
+							activityId: id,
+							minutes: dayShare(day, weekly, isFree) / MINUTE,
+							free: isFree,
+						};
+					}),
 					unreadable,
 				};
 			});
@@ -115,9 +158,18 @@ export function createApi(plugin: DailyTimeTrackerPlugin): PluginApi {
 
 		/** In whole minutes, rounded as the panel shows it. */
 		async getBalance() {
-			const { balance } = await tracker.readWorkBalance();
-			// `|| 0` turns -0 into 0
-			return Math.sign(balance) * Math.round(Math.abs(balance) / MINUTE) || 0;
+			const figures = await tracker.readWeekly();
+			return figures.activities.flatMap(({ activity, balance }) =>
+				balance === undefined
+					? []
+					: [
+							{
+								activityId: activity.id,
+								activityName: activity.name,
+								minutes: balanceMinutes(balance),
+							},
+						],
+			);
 		},
 
 		async start(idOrName: string) {
@@ -129,12 +181,13 @@ export function createApi(plugin: DailyTimeTrackerPlugin): PluginApi {
 			await tracker.stop();
 		},
 
-		async setDayOff(date: string, off: boolean) {
+		async setFree(date: string, idOrName: string, free: boolean) {
 			const day = parseDay(date, 'day');
-			if (typeof off !== 'boolean') {
-				throw new TrackerError('The day off setting must be true or false.');
+			const activity = findActive(activities(), idOrName);
+			if (typeof free !== 'boolean') {
+				throw new TrackerError('The free setting must be true or false.');
 			}
-			await tracker.setDayOff(day, off);
+			await tracker.setFree(day, activity.id, free);
 		},
 	});
 }
@@ -149,24 +202,6 @@ function parseDay(value: unknown, what: string): Day {
 		throw new TrackerError(`The ${what} must be a real date written as YYYY-MM-DD.`);
 	}
 	return value;
-}
-
-function daysBetween(from: unknown, to: unknown): Day[] {
-	const first = parseDay(from, 'start date');
-	const last = parseDay(to, 'end date');
-	if (last < first) {
-		throw new TrackerError('The end date is before the start date.');
-	}
-	const days: Day[] = [];
-	for (let day = first; day <= last; day = addDays(day, 1)) {
-		if (days.length === MAX_RANGE_DAYS) {
-			throw new TrackerError(
-				`The range is longer than ${MAX_RANGE_DAYS} days.`,
-			);
-		}
-		days.push(day);
-	}
-	return days;
 }
 
 /** The active activity with this id, or else with this name, ignoring case. */

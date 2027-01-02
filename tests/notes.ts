@@ -1,11 +1,12 @@
 /** Helpers for the integration tests that work with daily notes and the tracker. */
 import { evalInObsidian } from 'obsidian-integration-testing';
+import type { WeeklyTime } from '../src/balance';
 import { type Entry, formatTimestamp } from '../src/entries';
 import type DailyTimeTrackerPlugin from '../src/main';
 import { pluginId, vaultPath } from './plugin';
 
 /** The plugin instance, as far as the tests use it. */
-type Plugin = Pick<DailyTimeTrackerPlugin, 'settings' | 'tracker' | 'saveActivities' | 'saveTarget'> & {
+type Plugin = Pick<DailyTimeTrackerPlugin, 'settings' | 'tracker' | 'saveActivities'> & {
 	saveData(data: unknown): Promise<void>;
 };
 
@@ -131,9 +132,20 @@ export function formatDay(day: string, format: string) {
 	});
 }
 
+/** 8 h on each day from Monday to Friday. */
+export const fortyHours: WeeklyTime = {
+	hours: 40,
+	kind: 'target',
+	spread: 'distributed',
+	weekdays: [1, 2, 3, 4, 5],
+};
+
 /** Replaces the activities and returns their ids by name. */
 export function seedActivities(
-	...activities: ({ name: string; archived?: true } | string)[]
+	...activities: (
+		| { name: string; archived?: true; weekly?: WeeklyTime }
+		| string
+	)[]
 ) {
 	return evalInObsidian({
 		input: { pluginId, activities },
@@ -182,27 +194,14 @@ export function runningDay() {
 	});
 }
 
-/** The targets of the days in milliseconds, from the settings and the day-off marks. */
-export function dayTargets(days: readonly string[]) {
-	return evalInObsidian({
-		input: { pluginId, days },
-		callback: async ({ app, pluginId, days }) => {
-			const { tracker } = (app as unknown as AppWithPlugins).plugins
-				.plugins[pluginId] as Plugin;
-			return Promise.all(days.map((day) => tracker.readDayTarget(day)));
-		},
-		vaultPath: vaultPath(),
-	});
-}
-
-/** The week total and balance that the tracker reads from the notes. */
-export function readWorkBalance() {
+/** The figures that the tracker reads from the notes for today. */
+export function readWeekly() {
 	return evalInObsidian({
 		input: { pluginId },
 		callback: ({ app, pluginId }) => {
 			const { tracker } = (app as unknown as AppWithPlugins).plugins
 				.plugins[pluginId] as Plugin;
-			return tracker.readWorkBalance();
+			return tracker.readWeekly();
 		},
 		vaultPath: vaultPath(),
 	});
@@ -219,7 +218,8 @@ export function track<T = unknown>(
 		| 'addEntry'
 		| 'updateEntry'
 		| 'deleteEntry'
-		| 'setDayOff',
+		| 'setFree'
+		| 'setFreePeriod',
 	...args: unknown[]
 ) {
 	return evalInObsidian({
@@ -247,25 +247,27 @@ export function readDay(day: string) {
 		callback: async ({ app, pluginId, day }) => {
 			const { tracker } = (app as unknown as AppWithPlugins).plugins
 				.plugins[pluginId] as Plugin;
-			const { file, entries, unreadable } = await tracker.readDay(day);
-			return { hasNote: file !== null, entries, unreadable };
+			const { file, entries, unreadable, free } = await tracker.readDay(day);
+			return { hasNote: file !== null, entries, unreadable, free };
 		},
 		vaultPath: vaultPath(),
 	});
 }
 
-/** Writes the daily note of the day with these entries, marked as off if asked, and no other content. */
+/** Writes the daily note of the day with these entries and free marks, and no other content. */
 export function seedDay(
 	day: string,
 	entries: readonly Entry[],
-	{ dayOff = false }: { dayOff?: boolean } = {},
+	{ free = [] }: { free?: readonly string[] } = {},
 ) {
 	const lines = entries.flatMap(({ activity, start, end }) => [
 		`  - activity: ${activity}`,
 		`    start: ${formatTimestamp(start)}`,
 		...(end === undefined ? [] : [`    end: ${formatTimestamp(end)}`]),
 	]);
-	const off = dayOff ? 'day-off: true\n' : '';
+	const off = free.length
+		? `activities-off:\n${free.map((id) => `  - ${id}\n`).join('')}`
+		: '';
 	return writeNote(
 		`${day}.md`,
 		`---\n${off}time-entries:\n${lines.join('\n')}\n---\n`,

@@ -1,6 +1,6 @@
 import { evalInObsidian } from 'obsidian-integration-testing';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { dayTargets } from './notes';
+import { fortyHours, readNote, seedActivities, writeNote } from './notes';
 import {
 	addActivity,
 	dialogError,
@@ -174,256 +174,201 @@ describe('persist activities', () => {
 	});
 });
 
-const HOUR = 3_600_000;
-/** Monday to Sunday of one week. */
-const week = [15, 16, 17, 18, 19, 20, 21].map((date) => `2026-06-${date}`);
-
-async function targetsInHours() {
-	return (await dayTargets(week)).map((target) => target / HOUR);
-}
-
-function storedTarget() {
+function storedWeekly() {
 	return evalInObsidian({
 		input: { pluginId },
-		callback: ({ app, pluginId }) => {
-			const { weeklyHours, workingDays } = (
+		callback: ({ app, pluginId }) =>
+			(
 				app as unknown as {
 					plugins: {
 						plugins: Record<
 							string,
-							{
-								settings: {
-									weeklyHours: number;
-									workingDays: number[];
-								};
-							}
+							{ settings: { activities: { weekly?: object }[] } }
 						>;
 					};
 				}
-			).plugins.plugins[pluginId]?.settings ?? {
-				weeklyHours: 0,
-				workingDays: [],
-			};
-			return { weeklyHours, workingDays };
-		},
+			).plugins.plugins[pluginId]?.settings.activities[0]?.weekly ?? null,
 		vaultPath: vaultPath(),
 	});
 }
 
-/** Types the text into the weekly hours field, without leaving it. */
-async function enterWeeklyHours(text: string) {
-	await evalInObsidian({
-		input: { text },
-		callback: ({ text }) => {
-			const input = Array.from(
-				document.querySelectorAll('.mod-settings .setting-item'),
-			)
-				.find(
-					(row) =>
-						row.querySelector('.setting-item-name')?.textContent ===
-						'Weekly hours',
-				)
-				?.querySelector('input');
-			if (!input) {
-				throw new Error('No weekly hours field');
-			}
-			input.focus();
-			input.select();
-			// insertText with no text does nothing
-			document.execCommand(text ? 'insertText' : 'delete', false, text);
-		},
-		vaultPath: vaultPath(),
-	});
-}
-
-/** Leaves the weekly hours field and returns what it shows then. */
-function leaveWeeklyHours() {
+function rowDescription() {
 	return evalInObsidian({
-		callback: () => {
-			const input = document.querySelector<HTMLInputElement>(
-				'.mod-settings .setting-item input[type="text"]',
-			);
-			input?.blur();
-			return input?.value ?? null;
-		},
+		callback: () =>
+			document.querySelector(
+				'.mod-settings .setting-item:has([aria-label="Rename"]) .setting-item-description',
+			)?.textContent ?? null,
 		vaultPath: vaultPath(),
 	});
 }
 
-async function toggleDay(name: string) {
+interface Form {
+	hours?: string;
+	kind?: 'target' | 'limit';
+	spread?: 'week' | 'distributed';
+	/** Weekdays whose toggle is clicked. */
+	toggle?: string[];
+}
+
+/** Opens the weekly time dialog of the activity, fills it and saves. */
+async function setWeekly(name: string, form: Form) {
+	await select('Weekly time', name);
 	await evalInObsidian({
-		input: { name },
-		callback: async ({ lib, name }) => {
-			const element = Array.from(
-				document.querySelectorAll('.mod-settings .setting-item'),
-			)
-				.find(
-					(row) =>
-						row.querySelector('.setting-item-name')?.textContent ===
-						name,
-				)
-				?.querySelector<HTMLElement>('.checkbox-container');
-			if (!element) {
-				throw new Error(`No toggle for ${name}`);
+		input: {
+			hours: form.hours ?? null,
+			kind: form.kind ?? null,
+			spread: form.spread ?? null,
+			toggle: form.toggle ?? [],
+		},
+		callback: async ({ lib, hours, kind, spread, toggle }) => {
+			const find = <T extends HTMLElement>(label: string) => {
+				const element = document.querySelector<T>(
+					`.modal [aria-label="${label}"]`,
+				);
+				if (!element) {
+					throw new Error(`No ${label} field`);
+				}
+				return element;
+			};
+			if (hours !== null) {
+				const input = find<HTMLInputElement>('Weekly hours');
+				input.value = hours;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
 			}
-			await lib.clickElement({ element });
+			for (const [label, value] of [
+				['Kind', kind],
+				['Spread', spread],
+			] as const) {
+				if (value !== null) {
+					const dropdown = find<HTMLSelectElement>(label);
+					dropdown.value = value;
+					dropdown.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+			}
+			for (const day of toggle) {
+				await lib.clickElement({ element: find(day) });
+			}
+			const save = Array.from(
+				document.querySelectorAll<HTMLElement>('.modal button'),
+			).find((button) => button.textContent === 'Save');
+			if (!save) {
+				throw new Error('No Save button');
+			}
+			await lib.clickElement({ element: save });
 		},
 		vaultPath: vaultPath(),
 	});
 }
 
-describe('set the target', () => {
-	test('has a target of 8 h from Monday to Friday by default', async () => {
-		expect(await storedTarget()).toEqual({
-			weeklyHours: 40,
-			workingDays: [1, 2, 3, 4, 5],
-		});
-		expect(await targetsInHours()).toEqual([8, 8, 8, 8, 8, 0, 0]);
+describe('set a weekly time', () => {
+	test('has no weekly time for a new activity', async () => {
+		await given('Support');
+
+		expect(await rowDescription()).toBe('No weekly time');
+		expect(await storedWeekly()).toBeNull();
 	});
 
-	test('spreads part time hours over the chosen days', async () => {
-		await enterWeeklyHours('24');
-		await leaveWeeklyHours();
-		await toggleDay('Thursday');
-		await toggleDay('Friday');
+	test('distributes a target over the chosen weekdays', async () => {
+		await given('Work');
 
-		await expect
-			.poll(storedTarget)
-			.toEqual({ weeklyHours: 24, workingDays: [1, 2, 3] });
-		expect(await targetsInHours()).toEqual([8, 8, 8, 0, 0, 0, 0]);
-	});
-
-	test('saves the hours when the field is left, not while typing', async () => {
-		await enterWeeklyHours('2');
-		expect(await storedTarget()).toMatchObject({ weeklyHours: 40 });
-
-		await enterWeeklyHours('24');
-		expect(await storedTarget()).toMatchObject({ weeklyHours: 40 });
-		await leaveWeeklyHours();
-
-		await expect.poll(storedTarget).toMatchObject({ weeklyHours: 24 });
-	});
-
-	test('uses the default target when the stored one is invalid', async () => {
-		await evalInObsidian({
-			input: { pluginId },
-			callback: async ({ app, pluginId }) => {
-				const plugin = (
-					app as unknown as {
-						plugins: {
-							plugins: Record<
-								string,
-								{
-									saveData(data: unknown): Promise<void>;
-									onExternalSettingsChange(): Promise<void>;
-								}
-							>;
-						};
-					}
-				).plugins.plugins[pluginId];
-				await plugin?.saveData({
-					weeklyHours: '40',
-					workingDays: null,
-					activities: [],
-				});
-				await plugin?.onExternalSettingsChange();
-			},
-			vaultPath: vaultPath(),
+		await setWeekly('Work', {
+			hours: '10',
+			spread: 'distributed',
+			toggle: ['Wednesday', 'Thursday', 'Friday'],
 		});
 
-		expect(await storedTarget()).toEqual({
-			weeklyHours: 40,
-			workingDays: [1, 2, 3, 4, 5],
+		await expect.poll(storedWeekly).toEqual({
+			hours: 10,
+			kind: 'target',
+			spread: 'distributed',
+			weekdays: [1, 2],
 		});
-		expect(await targetsInHours()).toEqual([8, 8, 8, 8, 8, 0, 0]);
+		await expect.poll(rowDescription).toBe('10 h target, Mon, Tue');
 	});
 
-	test('shows a change from another device in the open tab', async () => {
-		await evalInObsidian({
-			input: { pluginId },
-			callback: async ({ app, pluginId }) => {
-				const plugin = (
-					app as unknown as {
-						plugins: {
-							plugins: Record<
-								string,
-								{
-									saveData(data: unknown): Promise<void>;
-									onExternalSettingsChange(): Promise<void>;
-								}
-							>;
-						};
-					}
-				).plugins.plugins[pluginId];
-				await plugin?.saveData({
-					weeklyHours: 20,
-					workingDays: [1, 2],
-					activities: [],
-				});
-				await plugin?.onExternalSettingsChange();
-			},
-			vaultPath: vaultPath(),
-		});
+	test('sums up a week-only target by default', async () => {
+		await given('Sport');
 
-		await expect
-			.poll(() =>
-				evalInObsidian({
-					callback: () =>
-						Array.from(
-							activeDocument.querySelectorAll<HTMLInputElement>(
-								'.modal input[type="text"]',
-							),
-							(input) => input.value,
-						),
-					vaultPath: vaultPath(),
-				}),
-			)
-			.toContain('20');
+		await setWeekly('Sport', { hours: '3' });
+
+		await expect.poll(storedWeekly).toMatchObject({ hours: 3, spread: 'week' });
+		await expect.poll(rowDescription).toBe('3 h target per week');
 	});
 
-	test('adds a working day in order', async () => {
-		await toggleDay('Saturday');
+	test('removes the weekly time and leaves entries alone', async () => {
+		await given('Work');
+		await setWeekly('Work', { hours: '3', kind: 'limit' });
+		await expect.poll(rowDescription).toBe('3 h limit per week');
+		const note = '---\ntime-entries: []\n---\n';
+		await writeNote('2026-06-15.md', note);
 
-		await expect
-			.poll(storedTarget)
-			.toEqual({ weeklyHours: 40, workingDays: [1, 2, 3, 4, 5, 6] });
+		await setWeekly('Work', { hours: '' });
+
+		await expect.poll(storedWeekly).toBeNull();
+		expect(await readNote('2026-06-15.md')).toBe(note);
 	});
 
-	test.each(['-5', 'abc', '', '200'])(
-		'keeps the previous hours when "%s" is entered',
-		async (text) => {
-			await enterWeeklyHours('30');
-			await leaveWeeklyHours();
-			await expect.poll(storedTarget).toMatchObject({ weeklyHours: 30 });
+	test.each(['0', '-5', 'abc', '200'])(
+		'keeps the previous setting when "%s" hours are entered',
+		async (hours) => {
+			await given('Work');
 
-			await enterWeeklyHours(text);
+			await setWeekly('Work', { hours });
 
-			expect(await storedTarget()).toMatchObject({ weeklyHours: 30 });
-			expect(await leaveWeeklyHours()).toBe('30');
+			await expect
+				.poll(dialogError)
+				.toBe('Enter more than 0 and at most 168 hours.');
+			expect(await storedWeekly()).toBeNull();
 		},
 	);
 
-	test('keeps the last working day', { timeout: 20_000 }, async () => {
-		for (const name of ['Tuesday', 'Wednesday', 'Thursday', 'Friday']) {
-			await toggleDay(name);
-		}
-		await expect
-			.poll(storedTarget)
-			.toMatchObject({ workingDays: [1] });
+	test('needs a weekday for a distributed time', async () => {
+		await given('Work');
 
-		await toggleDay('Monday');
+		await setWeekly('Work', {
+			hours: '5',
+			spread: 'distributed',
+			toggle: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+		});
 
-		expect(await storedTarget()).toMatchObject({ workingDays: [1] });
-		expect(await targetsInHours()).toEqual([40, 0, 0, 0, 0, 0, 0]);
+		await expect.poll(dialogError).toBe('Select at least one weekday.');
+		expect(await storedWeekly()).toBeNull();
 	});
 
-	test('keeps the target after Obsidian restarts', { timeout: 30_000 }, async () => {
-		await enterWeeklyHours('24');
-		await leaveWeeklyHours();
-		await expect.poll(storedTarget).toMatchObject({ weeklyHours: 24 });
+	test('keeps the weekly time after Obsidian restarts', { timeout: 30_000 }, async () => {
+		await seedActivities({ name: 'Work', weekly: fortyHours });
 
 		await restartApp();
 
-		expect(await storedTarget()).toMatchObject({ weeklyHours: 24 });
+		expect(await storedWeekly()).toEqual(fortyHours);
+	});
+
+	test('takes over a change from another device and drops an invalid time', async () => {
+		await evalInObsidian({
+			input: { pluginId },
+			callback: async ({ app, pluginId }) => {
+				const plugin = (
+					app as unknown as {
+						plugins: {
+							plugins: Record<
+								string,
+								{
+									saveData(data: unknown): Promise<void>;
+									onExternalSettingsChange(): Promise<void>;
+								}
+							>;
+						};
+					}
+				).plugins.plugins[pluginId];
+				await plugin?.saveData({
+					activities: [{ id: 'a', name: 'Remote', weekly: { hours: 'many' } }],
+				});
+				await plugin?.onExternalSettingsChange();
+			},
+			vaultPath: vaultPath(),
+		});
+
+		await expect.poll(listedNames).toContain('Remote');
+		expect(await storedWeekly()).toBeNull();
 	});
 });

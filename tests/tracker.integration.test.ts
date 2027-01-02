@@ -21,6 +21,7 @@ import {
 	track,
 	vaultFiles,
 	writeNote,
+	fortyHours,
 } from './notes';
 import { restartApp, resetPlugin } from './plugin';
 
@@ -167,7 +168,7 @@ describe('find and create daily notes', () => {
 
 		const day = await readDay(march4);
 
-		expect(day).toEqual({ hasNote: false, entries: [], unreadable: 0 });
+		expect(day).toEqual({ hasNote: false, entries: [], unreadable: 0, free: [] });
 		expect(await vaultFiles()).toEqual([]);
 	});
 });
@@ -451,47 +452,76 @@ describe('keep entries the plugin cannot read', () => {
 	});
 });
 
-describe('mark a day off in the daily note', () => {
-	test('creates the note with the property and keeps the entries', async () => {
-		expect(await track('setDayOff', march4, true)).toEqual({ value: null });
+describe('mark an activity free in the daily note', () => {
+	async function givenDistributed() {
+		const ids = await seedActivities(
+			{ name: 'Work', weekly: fortyHours },
+			{ name: 'Study', weekly: fortyHours },
+			'Plain',
+		);
+		return ids as { Work: string; Study: string; Plain: string };
+	}
 
-		expect(await noteProperties(`${march4}.md`)).toEqual({ 'day-off': true });
+	test('creates the note with the mark and keeps the entries', async () => {
+		const { Work: id } = await givenDistributed();
+
+		expect(await track('setFree', march4, id, true)).toEqual({ value: null });
+
+		expect(await noteProperties(`${march4}.md`)).toEqual({ 'activities-off': [id] });
 		await track('addEntry', march4, {
-			activity: work,
+			activity: id,
 			start: at(march4, '09:00'),
 			end: at(march4, '10:00'),
 		});
 		expect(await noteProperties(`${march4}.md`)).toMatchObject({
-			'day-off': true,
-			'time-entries': [{ activity: work }],
+			'activities-off': [id],
+			'time-entries': [{ activity: id }],
 		});
 	});
 
-	test('removes only the property when unmarked', async () => {
+	test('keeps the marks of others and removes the property with the last', async () => {
+		const { Work: work, Study: study } = await givenDistributed();
 		await writeNote(
 			`${march4}.md`,
-			`---\nday-off: true\ntags: [a]\n---\nText\n`,
+			`---\nactivities-off:\n  - ${work}\n  - ${study}\ntags: [a]\n---\nText\n`,
 		);
 
-		await track('setDayOff', march4, false);
+		await track('setFree', march4, work, false);
+		expect(await noteProperties(`${march4}.md`)).toEqual({
+			'activities-off': [study],
+			tags: ['a'],
+		});
 
+		await track('setFree', march4, study, false);
 		expect(await noteProperties(`${march4}.md`)).toEqual({ tags: ['a'] });
 		expect(await readNote(`${march4}.md`)).toContain('Text');
 	});
 
 	test('does not create a note when unmarking a day without one', async () => {
-		await track('setDayOff', march4, false);
+		const { Work: id } = await givenDistributed();
+
+		await track('setFree', march4, id, false);
 
 		expect(await readNote(`${march4}.md`)).toBeNull();
 	});
 
-	test('refuses a note whose properties cannot be read', async () => {
-		await writeNote(`${march4}.md`, `---\nday-off: [\n---\n`);
+	test('rejects an activity that is not distributed', async () => {
+		const { Plain: id } = await givenDistributed();
 
-		const result = await track('setDayOff', march4, true);
+		expect(await track('setFree', march4, id, true)).toEqual({
+			error: 'Only an activity with a distributed weekly time can be marked free.',
+		});
+		expect(await vaultFiles()).toEqual([]);
+	});
+
+	test('refuses a note whose properties cannot be read', async () => {
+		const { Work: id } = await givenDistributed();
+		await writeNote(`${march4}.md`, `---\nactivities-off: [\n---\n`);
+
+		const result = await track('setFree', march4, id, true);
 
 		expect(result).toMatchObject({ error: expect.stringContaining('was not changed') });
-		expect(await readNote(`${march4}.md`)).toBe(`---\nday-off: [\n---\n`);
+		expect(await readNote(`${march4}.md`)).toBe(`---\nactivities-off: [\n---\n`);
 	});
 });
 

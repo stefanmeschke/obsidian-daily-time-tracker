@@ -5,12 +5,13 @@ import { type Entry, formatTimestamp } from '../src/entries';
 import type { ApiDay, ApiEntry } from '../src/api';
 import {
 	callApi,
-	dayTargets,
+	fortyHours,
 	freezeClock,
 	frozenNow,
 	frozenToday,
 	noteEntries,
 	noteProperties,
+	readDay,
 	restoreClock,
 	runningDay,
 	seedActivities as seedActivityIds,
@@ -32,7 +33,7 @@ const HOUR = 3_600_000;
 
 /** Seeds the activities and returns their ids, for the names used in these tests. */
 async function seedActivities(
-	...activities: ({ name: string; archived?: true } | string)[]
+	...activities: Parameters<typeof seedActivityIds>
 ) {
 	return (await seedActivityIds(...activities)) as Record<
 		'Work' | 'Support' | 'Old',
@@ -66,14 +67,14 @@ const days = (from: string, to: string) => value<ApiDay[]>('getDays', from, to);
 async function seedIndexed(
 	day: string,
 	entries: readonly Entry[],
-	options?: { dayOff?: boolean },
+	options?: { free?: readonly string[] },
 ) {
 	await seedDay(day, entries, options);
 	await expect
 		.poll(async () => (await days(day, day))[0]?.entries.length)
 		.toBe(entries.length);
-	if (options?.dayOff) {
-		await expect.poll(() => dayTargets([day])).toEqual([0]);
+	if (options?.free) {
+		await expect.poll(async () => (await readDay(day)).free).toEqual(options.free);
 	}
 }
 
@@ -162,7 +163,9 @@ describe('expose a versioned API', () => {
 			vaultPath: vaultPath(),
 		});
 
-		expect(result.activities).toEqual([{ id: work, name: 'Work', removed: false }]);
+		expect(result.activities).toEqual([
+			{ id: work, name: 'Work', removed: false, weekly: null },
+		]);
 		expect(result.days[0]).toMatchObject({
 			workedMinutes: 60,
 			entries: [{ activityName: 'Work' }],
@@ -176,8 +179,29 @@ describe('read activities', () => {
 		const ids = await seedActivities('Work', { name: 'Support', archived: true });
 
 		expect(await value('getActivities')).toEqual([
-			{ id: ids.Work, name: 'Work', removed: false },
-			{ id: ids.Support, name: 'Support', removed: true },
+			{ id: ids.Work, name: 'Work', removed: false, weekly: null },
+			{ id: ids.Support, name: 'Support', removed: true, weekly: null },
+		]);
+	});
+
+	test('returns the weekly time', async () => {
+		const ids = await seedActivities({
+			name: 'Work',
+			weekly: { hours: 10, kind: 'target', spread: 'distributed', weekdays: [1, 2] },
+		});
+
+		expect(await value('getActivities')).toEqual([
+			{
+				id: ids.Work,
+				name: 'Work',
+				removed: false,
+				weekly: {
+					minutes: 600,
+					kind: 'target',
+					spread: 'distributed',
+					weekdays: [1, 2],
+				},
+			},
 		]);
 	});
 });
@@ -204,24 +228,26 @@ describe('read days', () => {
 		expect(await vaultFiles()).toEqual(['2026-06-15.md']);
 	});
 
-	test('returns entries, worked time, target and day off of a day', async () => {
-		const { Work: work, Support: support } = await seedActivities('Work', 'Support');
+	test('returns entries, worked time and shares of a day', async () => {
+		const { Work: work, Support: support } = await seedActivities(
+			{ name: 'Work', weekly: fortyHours },
+			'Support',
+		);
 		await seedIndexed(
 			'2026-06-15',
 			[
-				{ activity: work, start: at('2026-06-15T09:00'), end: at('2026-06-15T10:30') },
-				{ activity: support, start: at('2026-06-15T11:00') },
+				{ activity: work!, start: at('2026-06-15T09:00'), end: at('2026-06-15T10:30') },
+				{ activity: support!, start: at('2026-06-15T11:00') },
 			],
-			{ dayOff: true },
+			{ free: [work!] },
 		);
-		await seedIndexed('2026-06-16', []);
 
-		const [off, working, weekend] = [
+		const [free, working, weekend] = [
 			...(await days('2026-06-15', '2026-06-16')),
 			...(await days('2026-06-20', '2026-06-20')),
 		];
 
-		expect(off).toEqual({
+		expect(free).toEqual({
 			date: '2026-06-15',
 			entries: [
 				{
@@ -240,12 +266,11 @@ describe('read days', () => {
 				},
 			],
 			workedMinutes: 90,
-			targetMinutes: 0,
-			dayOff: true,
+			shares: [{ activityId: work, minutes: 0, free: true }],
 			unreadable: 0,
 		});
-		expect(working).toMatchObject({ workedMinutes: 0, targetMinutes: 480, dayOff: false });
-		expect(weekend).toMatchObject({ date: '2026-06-20', targetMinutes: 0, dayOff: false });
+		expect(working?.shares).toEqual([{ activityId: work, minutes: 480, free: false }]);
+		expect(weekend?.shares).toEqual([{ activityId: work, minutes: 0, free: false }]);
 	});
 
 	test('counts the items of a note that cannot be read', async () => {
@@ -334,7 +359,10 @@ describe('read status', () => {
 	});
 
 	test('returns the balance that the panel shows', async () => {
-		const { Work: work } = await seedActivities('Work');
+		const { Work: work = '' } = await seedActivities({
+			name: 'Work',
+			weekly: fortyHours,
+		});
 		for (const [day, hours] of [
 			['2026-06-10', 9],
 			['2026-06-11', 6],
@@ -362,38 +390,26 @@ describe('read status', () => {
 				}),
 			)
 			.toBe('Balance of 5 weeks: -1 h');
-		expect(await value('getBalance')).toBe(-60);
+		expect(await value('getBalance')).toEqual([
+			{ activityId: work, activityName: 'Work', minutes: -60 },
+		]);
 	});
 });
 
 describe('balance rounding', () => {
 	test('returns 0, not -0, for a deficit below half a minute', async () => {
-		await seedActivities('Work');
-		await seedIndexed('2026-06-12', [], { dayOff: true });
-		await evalInObsidian({
-			input: { pluginId },
-			callback: async ({ app, pluginId }) => {
-				const plugin = (
-					app as unknown as {
-						plugins: {
-							plugins: Record<
-								string,
-								{
-									saveTarget(target: {
-										weeklyHours: number;
-										workingDays: number[];
-									}): Promise<void>;
-								}
-							>;
-						};
-					}
-				).plugins.plugins[pluginId]!;
-				await plugin.saveTarget({ weeklyHours: 0.001, workingDays: [5, 6, 7] });
-			},
-			vaultPath: vaultPath(),
+		const { Work: work = '' } = await seedActivities({
+			name: 'Work',
+			weekly: { ...fortyHours, hours: 0.001, weekdays: [5, 6, 7] },
 		});
+		await seedIndexed('2026-06-12', [], { free: [work] });
 
-		await expect.poll(async () => Object.is(await value('getBalance'), 0)).toBe(true);
+		await expect
+			.poll(async () => {
+				const [balance] = await value<{ minutes: number }[]>('getBalance');
+				return Object.is(balance?.minutes, 0);
+			})
+			.toBe(true);
 	});
 });
 
@@ -483,28 +499,36 @@ describe('control tracking', () => {
 		expect(await runningDay()).toBeNull();
 	});
 
-	test('sets and clears a day off', async () => {
+	test('marks and unmarks a free day', async () => {
+		const { Work: work } = await seedActivities({ name: 'Work', weekly: fortyHours });
 		const note = '2026-06-16.md';
 
-		await value('setDayOff', '2026-06-16', true);
-		expect((await noteProperties(note))?.['day-off']).toBe(true);
+		await value('setFree', '2026-06-16', 'work', true);
+		expect((await noteProperties(note))?.['activities-off']).toEqual([work]);
 
-		await value('setDayOff', '2026-06-16', false);
-		expect((await noteProperties(note))?.['day-off']).toBeUndefined();
+		await value('setFree', '2026-06-16', work, false);
+		expect((await noteProperties(note))?.['activities-off']).toBeUndefined();
 	});
 
-	test('creates no note when clearing a day off that has no note', async () => {
-		await value('setDayOff', '2026-06-16', false);
+	test('creates no note when unmarking a day that has no note', async () => {
+		await seedActivities({ name: 'Work', weekly: fortyHours });
+
+		await value('setFree', '2026-06-16', 'Work', false);
 
 		expect(await vaultFiles()).toEqual([]);
 	});
 
-	test('fails for a malformed day off request and changes nothing', async () => {
-		expect(await failure('setDayOff', '16.06.2026', true)).toBe(
+	test('fails for a request that cannot be done and changes nothing', async () => {
+		await seedActivities({ name: 'Work', weekly: fortyHours }, 'Plain');
+
+		expect(await failure('setFree', '16.06.2026', 'Work', true)).toBe(
 			'The day must be a real date written as YYYY-MM-DD.',
 		);
-		expect(await failure('setDayOff', '2026-06-16', 'yes')).toBe(
-			'The day off setting must be true or false.',
+		expect(await failure('setFree', '2026-06-16', 'Work', 'yes')).toBe(
+			'The free setting must be true or false.',
+		);
+		expect(await failure('setFree', '2026-06-16', 'Plain', true)).toBe(
+			'Only an activity with a distributed weekly time can be marked free.',
 		);
 		expect(await vaultFiles()).toEqual([]);
 	});
@@ -592,7 +616,7 @@ describe('document the API', () => {
 	});
 
 	test('draws a diagram of the week that Mermaid parses', async () => {
-		const { Work: work } = await seedActivities('Work');
+		const { Work: work = '' } = await seedActivities('Work');
 		await seedIndexed('2026-06-15', [
 			{ activity: work, start: at('2026-06-15T09:00'), end: at('2026-06-15T17:30') },
 		]);
@@ -605,6 +629,5 @@ describe('document the API', () => {
 
 		expect(result.parsed).toBe(true);
 		expect(result.diagram).toContain('bar [8.5, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0]');
-		expect(result.diagram).toContain('line [8.0, 8.0, 8.0, 8.0, 8.0, 0.0, 0.0]');
 	});
 });

@@ -5,7 +5,7 @@ context: |
   tasks) in English.
 
   Project: Daily Time Tracker, an Obsidian community plugin that tracks work
-  time in the daily note. It manages activities and opens a panel; booking time is not built yet.
+  time in the daily note. It books time on activities, which can have a weekly time, and shows it in a panel.
   Tech stack: TypeScript, Obsidian API, Vite, Oxlint, npm.
   Checks: mise run build (type check and bundle), mise run lint, mise run test
   (Vitest, unit and real-Obsidian integration tests); mise run check runs all.

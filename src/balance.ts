@@ -1,36 +1,38 @@
 /**
- * Day targets, the week total and the recent balance. No Obsidian here, so
- * that it can be unit tested. Durations are milliseconds and are rounded only
- * when shown.
+ * The weekly time of an activity: shares of days, week figures and the recent
+ * balance. No Obsidian here, so that it can be unit tested. Durations are
+ * milliseconds and are rounded only when shown.
  */
-import { type Day, addDays, dayStart, formatDuration } from './entries';
+import { type Day, MINUTE, addDays, dayStart, formatDuration } from './entries';
 
 /** Monday is 1 and Sunday is 7. */
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export const WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
-export interface Target {
-	weeklyHours: number;
-	workingDays: readonly Weekday[];
-}
+export const DEFAULT_WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5];
 
-export const DEFAULT_TARGET: Readonly<Target> = {
-	weeklyHours: 40,
-	workingDays: [1, 2, 3, 4, 5],
-};
+export interface WeeklyTime {
+	hours: number;
+	/** A target is to be reached, a limit is not to be exceeded. */
+	kind: 'target' | 'limit';
+	/** Summed up over the week, or split into equal shares of weekdays. */
+	spread: 'week' | 'distributed';
+	/** Used when distributed. */
+	weekdays: readonly Weekday[];
+}
 
 /** The most hours a week has. */
 const MAX_WEEKLY_HOURS = 168;
 
-/** What the notes say about a day. */
+/** What the notes say about one activity on a day. */
 export interface DayFacts {
 	/** The duration of the finished entries. */
 	worked: number;
 	/** Whether the day has an entry, running or finished. */
 	hasEntries: boolean;
-	/** Whether the note marks the day as off. */
-	off: boolean;
+	/** Whether the note marks the activity as free. */
+	free: boolean;
 }
 
 /** The weeks of the balance: the current one and the 4 before it. */
@@ -53,33 +55,48 @@ export function parseWeeklyHours(text: string): number | undefined {
 	const hours = /^\s*\d+(?:[.,]\d+)?\s*$/.test(text)
 		? Number(text.trim().replace(',', '.'))
 		: undefined;
-	return hours !== undefined && hours <= MAX_WEEKLY_HOURS ? hours : undefined;
+	return hours !== undefined && hours > 0 && hours <= MAX_WEEKLY_HOURS
+		? hours
+		: undefined;
 }
 
-export function isValidTarget({ weeklyHours, workingDays }: Target): boolean {
+export function isValidWeeklyTime(value: unknown): value is WeeklyTime {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const { hours, kind, spread, weekdays } = value as Record<string, unknown>;
 	return (
-		typeof weeklyHours === 'number' &&
-		Array.isArray(workingDays) &&
-		Number.isFinite(weeklyHours) &&
-		weeklyHours >= 0 &&
-		weeklyHours <= MAX_WEEKLY_HOURS &&
-		workingDays.length > 0 &&
-		workingDays.every((weekday) => WEEKDAYS.includes(weekday))
+		typeof hours === 'number' &&
+		Number.isFinite(hours) &&
+		hours > 0 &&
+		hours <= MAX_WEEKLY_HOURS &&
+		(kind === 'target' || kind === 'limit') &&
+		(spread === 'week' || spread === 'distributed') &&
+		Array.isArray(weekdays) &&
+		weekdays.every((weekday) => WEEKDAYS.includes(weekday as Weekday)) &&
+		(spread === 'week' || weekdays.length > 0)
 	);
 }
 
-/** The target of the day: 0 on a day off or a day that is not a working day. */
-export function dayTarget(day: Day, target: Target, off: boolean): number {
-	if (off || !target.workingDays.includes(weekdayOf(day))) {
+/** Whether the day is one of the days that a distributed time is split over. */
+export function hasShare(day: Day, weekly: WeeklyTime): boolean {
+	return (
+		weekly.spread === 'distributed' &&
+		weekly.weekdays.includes(weekdayOf(day))
+	);
+}
+
+/** The share of the day: 0 if free, not selected or not distributed. */
+export function dayShare(day: Day, weekly: WeeklyTime, free: boolean): number {
+	if (free || !hasShare(day, weekly)) {
 		return 0;
 	}
-	const days = new Set(target.workingDays).size;
-	return (target.weeklyHours * HOUR) / days;
+	return (weekly.hours * HOUR) / new Set(weekly.weekdays).size;
 }
 
 type Facts = ReadonlyMap<Day, DayFacts>;
 
-const NO_FACTS: DayFacts = { worked: 0, hasEntries: false, off: false };
+const NO_FACTS: DayFacts = { worked: 0, hasEntries: false, free: false };
 
 /** The 7 days of the week that holds the day, Monday first. */
 function weekOf(day: Day): Day[] {
@@ -87,7 +104,7 @@ function weekOf(day: Day): Day[] {
 	return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
 }
 
-/** All days that the week total and the balance read, Monday 4 weeks ago to this Sunday. */
+/** The days that the balance reads, Monday 4 weeks ago to this Sunday. */
 export function periodDays(today: Day): Day[] {
 	const first = addDays(weekStart(today), -7 * (BALANCE_WEEKS - 1));
 	return Array.from({ length: 7 * BALANCE_WEEKS }, (_, index) =>
@@ -95,40 +112,72 @@ export function periodDays(today: Day): Day[] {
 	);
 }
 
+/** The days to read for the week of the selected day and for the balance. */
+export function figureDays(selected: Day, today: Day): Day[] {
+	return [...new Set([...periodDays(today), ...weekOf(selected)])];
+}
+
 export interface WeekTotal {
 	worked: number;
 	target: number;
 }
 
-/** The finished time of the current week against the targets of its days. */
-export function weekTotal(today: Day, target: Target, facts: Facts): WeekTotal {
+/** The finished time of the week of the day against the weekly time, less free shares. */
+export function weekTotal(day: Day, weekly: WeeklyTime, facts: Facts): WeekTotal {
 	let worked = 0;
-	let sum = 0;
-	for (const day of weekOf(today)) {
-		const { worked: done, off } = facts.get(day) ?? NO_FACTS;
+	let target = 0;
+	for (const each of weekOf(day)) {
+		const { worked: done, free } = facts.get(each) ?? NO_FACTS;
 		worked += done;
-		sum += dayTarget(day, target, off);
+		target += dayShare(each, weekly, free);
 	}
-	return { worked, target: sum };
+	return {
+		worked,
+		target: weekly.spread === 'week' ? weekly.hours * HOUR : target,
+	};
 }
 
 /**
- * Worked time minus target over the period up to yesterday. It starts at the
- * first day with an entry or a day-off mark, and is 0 if there is none.
+ * Finished time minus target, 0 for a limit. A distributed target counts up to
+ * yesterday, a week-only one the completed weeks. Counting starts at the first
+ * day, or week, with an entry or a free mark.
  */
-export function recentBalance(today: Day, target: Target, facts: Facts): number {
-	const past = periodDays(today).filter((day) => day < today);
+export function recentBalance(today: Day, weekly: WeeklyTime, facts: Facts): number {
+	if (weekly.kind === 'limit') {
+		return 0;
+	}
+	const byWeek = weekly.spread === 'week';
+	const end = byWeek ? weekStart(today) : today;
+	const past = periodDays(today).filter((day) => day < end);
 	const first = past.findIndex((day) => {
-		const { hasEntries, off } = facts.get(day) ?? NO_FACTS;
-		return hasEntries || off;
+		const { hasEntries, free } = facts.get(day) ?? NO_FACTS;
+		return hasEntries || free;
 	});
 	if (first < 0) {
 		return 0;
 	}
-	return past.slice(first).reduce((sum, day) => {
-		const { worked, off } = facts.get(day) ?? NO_FACTS;
-		return sum + worked - dayTarget(day, target, off);
-	}, 0);
+	const counted = past.slice(byWeek ? first - (first % 7) : first);
+	const target = byWeek
+		? (counted.length / 7) * weekly.hours * HOUR
+		: counted.reduce(
+				(sum, day) =>
+					sum + dayShare(day, weekly, (facts.get(day) ?? NO_FACTS).free),
+				0,
+			);
+	return counted.reduce(
+		(sum, day) => sum + (facts.get(day) ?? NO_FACTS).worked,
+		-target,
+	);
+}
+
+/** Whether a limit is passed, compared in whole minutes. */
+export function isExceeded(worked: number, limit: number): boolean {
+	return Math.round(worked / MINUTE) > Math.round(limit / MINUTE);
+}
+
+/** Whole minutes, rounded away from zero like the shown balance, and never -0. */
+export function balanceMinutes(balance: number): number {
+	return Math.sign(balance) * Math.round(Math.abs(balance) / MINUTE) || 0;
 }
 
 /** `+3 h`, `-1 h 30 min`, `0 min`. */

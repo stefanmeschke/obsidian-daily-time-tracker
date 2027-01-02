@@ -4,7 +4,8 @@ import { dayOf } from './entries';
 import type DailyTimeTrackerPlugin from './main';
 import { messageOf } from './tracker';
 import { ActivitySuggestModal } from './ui/activity-suggest-modal';
-import { DayModal } from './ui/day-modal';
+import { FreeDayModal } from './ui/free-day-modal';
+import { openFreePeriod } from './ui/free-period-modal';
 
 /**
  * Registers the commands that do what the panel does. They are always listed
@@ -28,12 +29,14 @@ export function registerCommands(plugin: DailyTimeTrackerPlugin) {
 			}),
 	});
 	plugin.addCommand({
-		id: 'toggle-day-off',
-		name: 'Toggle day off',
-		callback: () =>
-			new DayModal(plugin.app, 'Toggle day off', dayOf(Date.now()), (day) =>
-				void run(() => toggleDayOff(plugin, day)),
-			).open(),
+		id: 'toggle-free-day',
+		name: 'Toggle free day',
+		callback: () => toggleFreeDay(plugin),
+	});
+	plugin.addCommand({
+		id: 'set-free-period',
+		name: 'Set free period',
+		callback: () => openFreePeriod(plugin, dayOf(Date.now())),
 	});
 }
 
@@ -57,10 +60,27 @@ async function start({ tracker }: DailyTimeTrackerPlugin, activity: Activity) {
 	}
 }
 
-async function toggleDayOff({ tracker }: DailyTimeTrackerPlugin, day: string) {
-	const off = !(await tracker.readDay(day)).dayOff;
-	await tracker.setDayOff(day, off);
-	new Notice(off ? `${day} is marked as day off.` : `${day} is no longer a day off.`);
+function toggleFreeDay({ app, tracker }: DailyTimeTrackerPlugin) {
+	const activities = tracker.distributed();
+	if (activities.length === 0) {
+		new Notice('No activity has a distributed weekly time.');
+		return;
+	}
+	new FreeDayModal(app, activities, dayOf(Date.now()), async (id, day) => {
+		try {
+			const free = !(await tracker.readDay(day)).free.includes(id);
+			await tracker.setFree(day, id, free);
+			const name = activities.find((activity) => activity.id === id)?.name;
+			new Notice(
+				free
+					? `${name} is marked free on ${day}.`
+					: `${name} is no longer free on ${day}.`,
+			);
+			return undefined;
+		} catch (error) {
+			return messageOf(error);
+		}
+	}).open();
 }
 
 /** Runs the action of a command and shows why it failed, if it did. */
