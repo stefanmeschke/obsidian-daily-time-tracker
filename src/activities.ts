@@ -1,3 +1,5 @@
+import type { WeeklyTime } from './balance';
+
 export interface Activity {
 	/** Stays the same across renames, so bookings can refer to it. */
 	id: string;
@@ -7,6 +9,8 @@ export interface Activity {
 	 * still show its name.
 	 */
 	archived?: true;
+	/** Missing if the activity has no weekly time. */
+	weekly?: WeeklyTime;
 }
 
 export type NameResult = { name: string } | { error: string };

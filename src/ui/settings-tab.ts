@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, type Setting, type SettingDefinitionItem } from 'obsidian';
+import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
 import {
 	type Activity,
 	activeActivities,
@@ -6,19 +6,24 @@ import {
 	removeActivity,
 	validateName,
 } from '../activities';
-import { type Target, type Weekday, WEEKDAYS, parseWeeklyHours } from '../balance';
+import type { WeeklyTime } from '../balance';
 import type DailyTimeTrackerPlugin from '../main';
 import { ActivityNameModal } from './activity-name-modal';
+import { WeeklyTimeModal } from './weekly-time-modal';
 
-const WEEKDAY_NAMES = [
-	'Monday',
-	'Tuesday',
-	'Wednesday',
-	'Thursday',
-	'Friday',
-	'Saturday',
-	'Sunday',
-];
+const SHORT_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** `10 h target, Mon, Tue`, `3 h limit per week`. */
+function describe(weekly: WeeklyTime | undefined): string {
+	if (!weekly) {
+		return 'No weekly time';
+	}
+	const spread =
+		weekly.spread === 'week'
+			? ' per week'
+			: `, ${weekly.weekdays.map((day) => SHORT_WEEKDAYS[day - 1]).join(', ')}`;
+	return `${weekly.hours} h ${weekly.kind}${spread}`;
+}
 
 export class SettingsTab extends PluginSettingTab {
 	/** What the controls show, to leave them alone when nothing changed. */
@@ -44,8 +49,7 @@ export class SettingsTab extends PluginSettingTab {
 	}
 
 	private snapshot() {
-		const { activities, weeklyHours, workingDays } = this.plugin.settings;
-		return JSON.stringify({ activities, weeklyHours, workingDays });
+		return JSON.stringify(this.plugin.settings.activities);
 	}
 
 	private remember() {
@@ -75,6 +79,13 @@ export class SettingsTab extends PluginSettingTab {
 					id: activity.id,
 					name: activity.name,
 					render: (setting) => {
+						setting.setDesc(describe(activity.weekly));
+						setting.addExtraButton((button) =>
+							button
+								.setIcon('target')
+								.setTooltip('Weekly time')
+								.onClick(() => this.editWeekly(activity)),
+						);
 						setting.addExtraButton((button) =>
 							button
 								.setIcon('pencil')
@@ -84,85 +95,21 @@ export class SettingsTab extends PluginSettingTab {
 					},
 				})),
 			},
-			...this.targetDefinitions(),
 		];
 	}
 
-	private targetDefinitions(): SettingDefinitionItem[] {
-		return [
-			{
-				type: 'group',
-				heading: 'Work balance',
-				items: [
-					{
-						name: 'Weekly hours',
-						desc: 'The target of a week, shared by its working days.',
-						render: (setting) => {
-							setting.addText((text) => {
-								const stored = () =>
-									String(this.plugin.settings.weeklyHours);
-								text.setValue(stored());
-								// save when the field is left, not on every keystroke
-								text.inputEl.addEventListener('change', () => {
-									const weeklyHours = parseWeeklyHours(
-										text.getValue(),
-									);
-									if (weeklyHours !== undefined) {
-										void this.saveTarget({ weeklyHours });
-									}
-								});
-								text.inputEl.addEventListener('keydown', (event) => {
-									if (event.key === 'Enter') {
-										text.inputEl.blur();
-									}
-								});
-								// an invalid text was not saved: show what is kept
-								text.inputEl.addEventListener('blur', () =>
-									text.setValue(stored()),
-								);
-							});
-						},
-					},
-					...WEEKDAYS.map((weekday) => ({
-						name: WEEKDAY_NAMES[weekday - 1] ?? '',
-						render: (setting: Setting) => {
-							setting.addToggle((toggle) =>
-								toggle
-									.setValue(
-										this.plugin.settings.workingDays.includes(weekday),
-									)
-									.onChange((on) => {
-										const days = this.plugin.settings.workingDays.filter(
-											(day) => day !== weekday,
-										);
-										const workingDays: Weekday[] = on
-											? [...days, weekday].sort()
-											: days;
-										if (workingDays.length === 0) {
-											// the last working day stays
-											toggle.setValue(true);
-											return;
-										}
-										void this.saveTarget({ workingDays });
-									}),
-							);
-						},
-					})),
-				],
-			},
-		];
-	}
-
-	private async saveTarget(change: Partial<Target>) {
-		const { weeklyHours, workingDays } = this.plugin.settings;
-		const saving = this.plugin.saveTarget({
-			weeklyHours,
-			workingDays,
-			...change,
-		});
-		// the plugin has the new target by now, and the controls already show it
-		this.remember();
-		await saving;
+	private editWeekly({ id, name, weekly }: Activity) {
+		new WeeklyTimeModal(this.app, name, weekly, (next) => {
+			void this.save(
+				this.plugin.settings.activities.map((activity) => {
+					if (activity.id !== id) {
+						return activity;
+					}
+					const { weekly: _, ...rest } = activity;
+					return next ? { ...rest, weekly: next } : rest;
+				}),
+			);
+		}).open();
 	}
 
 	/** Asks for a name to add an activity, or to rename the given one. */

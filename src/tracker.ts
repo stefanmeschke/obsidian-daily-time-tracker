@@ -2,18 +2,22 @@ import { type App, parseYaml, type TFile } from 'obsidian';
 import type { Activity } from './activities';
 import {
 	type DayFacts,
-	type Target,
 	type WeekTotal,
-	dayTarget,
+	type WeeklyTime,
+	dayShare,
+	figureDays,
+	hasShare,
 	periodDays,
 	recentBalance,
 	weekTotal,
+	weekdayOf,
 } from './balance';
 import { DailyNotes } from './daily-notes';
 import {
 	type Day,
 	type Entry,
 	dayOf,
+	daysBetween,
 	dayStart,
 	floorToMinute,
 	isSameEntry,
@@ -30,8 +34,18 @@ import {
 /** The frontmatter property of the daily note that holds the entries. */
 const ENTRIES_KEY = 'time-entries';
 
-/** The frontmatter property of the daily note that marks the day as off. */
-const DAY_OFF_KEY = 'day-off';
+/** The frontmatter property of the daily note that lists the free activities. */
+const FREE_KEY = 'activities-off';
+
+const WEEKDAY_NAMES = [
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday',
+	'Sunday',
+];
 
 /** A failure with a reason that can be shown to the user as it is. */
 export class TrackerError extends Error {}
@@ -50,24 +64,39 @@ export interface TrackerHost {
 	/** The day of the note that holds the running entry, if known. */
 	runningDay(): Day | undefined;
 	setRunningDay(day: Day | undefined): Promise<void>;
-	/** The weekly hours and working days. */
-	target(): Target;
 }
 
 export interface DayEntries extends ParsedEntries {
 	/** `null` if the day has no daily note. */
 	file: TFile | null;
-	/** Whether the note marks the day as off. */
-	dayOff: boolean;
+	/** The ids of the activities that the note marks as free. */
+	free: string[];
 }
 
-export interface WorkBalance {
+/** An activity that has a weekly time. */
+export type TimedActivity = Activity & { weekly: WeeklyTime };
+
+export interface ActivityFigures {
+	activity: TimedActivity;
+	/** The week of the selected day. */
 	week: WeekTotal;
-	/** Worked time minus target over the recent weeks, up to yesterday. */
-	balance: number;
-	/** Days of the period whose note could not be read completely. */
+	/** The selected day, only for a distributed time. */
+	day?: {
+		worked: number;
+		share: number;
+		free: boolean;
+		/** Whether the weekday is one of the selected ones. */
+		selected: boolean;
+	};
+	/** Only for a target. */
+	balance?: number;
+}
+
+export interface WeeklyFigures {
+	activities: ActivityFigures[];
+	/** Days read whose note could not be read completely. */
 	unreadableDays: number;
-	/** The notes of the period, which the figures depend on. */
+	/** The notes that the figures depend on. */
 	paths: string[];
 }
 
@@ -119,7 +148,7 @@ export class Tracker {
 
 	private readFile(file: TFile | null): DayEntries {
 		if (!file) {
-			return { file, dayOff: false, entries: [], unreadable: 0 };
+			return { file, free: [], entries: [], unreadable: 0 };
 		}
 		const cache = this.app.metadataCache.getFileCache(file);
 		const frontmatter = cache?.frontmatter as
@@ -136,74 +165,175 @@ export class Tracker {
 					({ type, position }) =>
 						type === 'yaml' && position.end.line > 1,
 				)) ||
-			(raw !== undefined && raw !== null && !Array.isArray(raw));
+			!isList(raw) ||
+			!isList(frontmatter?.[FREE_KEY]);
 		return {
 			file,
-			dayOff: frontmatter?.[DAY_OFF_KEY] === true,
+			free: idsOf(frontmatter?.[FREE_KEY]),
 			entries: parsed.entries,
 			unreadable: parsed.unreadable + (unreadableBlock ? 1 : 0),
 		};
 	}
 
-	/** The target of the day: 0 on a day off or a day that is not a working day. */
-	async readDayTarget(day: Day): Promise<number> {
-		const { dayOff } = await this.readDay(day);
-		return dayTarget(day, this.host.target(), dayOff);
-	}
-
 	/**
-	 * The week total and the balance as of today, from the notes of the weeks
-	 * that they cover (at most 35). Nothing is stored.
+	 * The figures of each activity with a weekly time, for the week of the
+	 * selected day and with the balance as of today, from the notes of these
+	 * weeks (at most 42). Nothing is stored.
 	 */
-	async readWorkBalance(today = dayOf(Date.now())): Promise<WorkBalance> {
-		const days = periodDays(today);
+	async readWeekly(
+		selected: Day = dayOf(Date.now()),
+		today: Day = dayOf(Date.now()),
+	): Promise<WeeklyFigures> {
+		const timed = this.timed();
+		if (timed.length === 0) {
+			return { activities: [], unreadableDays: 0, paths: [] };
+		}
+		const days = figureDays(selected, today);
 		const paths = await this.notes.paths(days);
-		let unreadableDays = 0;
-		const facts = new Map<Day, DayFacts>(
-			days.map((day, index) => {
-				const { dayOff, entries, unreadable } = this.readFile(
-					this.app.vault.getFileByPath(paths[index] ?? ''),
-				);
-				if (unreadable > 0) {
-					unreadableDays++;
-				}
-				return [
-					day,
-					{
-						worked: totalDuration(entries),
-						hasEntries: entries.length > 0,
-						off: dayOff,
-					},
-				];
-			}),
+		const notes = new Map(
+			days.map((day, index) => [
+				day,
+				this.readFile(this.app.vault.getFileByPath(paths[index] ?? '')),
+			]),
 		);
-		const target = this.host.target();
-		return {
-			week: weekTotal(today, target, facts),
-			balance: recentBalance(today, target, facts),
-			unreadableDays,
-			paths,
-		};
+		const balanceDays = new Set(periodDays(today));
+		const unreadableDays = days.filter(
+			(day) => balanceDays.has(day) && notes.get(day)!.unreadable > 0,
+		).length;
+
+		const activities = timed.map((activity): ActivityFigures => {
+			const { id, weekly } = activity;
+			const facts = new Map<Day, DayFacts>(
+				days.map((day) => {
+					const { entries, free } = notes.get(day)!;
+					const own = entries.filter((entry) => entry.activity === id);
+					return [
+						day,
+						{
+							worked: totalDuration(own),
+							hasEntries: own.length > 0,
+							free: free.includes(id),
+						},
+					];
+				}),
+			);
+			const { worked, free } = facts.get(selected)!;
+			return {
+				activity,
+				week: weekTotal(selected, weekly, facts),
+				...(weekly.spread === 'distributed'
+					? {
+							day: {
+								worked,
+								free,
+								share: dayShare(selected, weekly, free),
+								selected: hasShare(selected, weekly),
+							},
+						}
+					: {}),
+				...(weekly.kind === 'target'
+					? { balance: recentBalance(today, weekly, facts) }
+					: {}),
+			};
+		});
+		return { activities, unreadableDays, paths };
+	}
+
+	/** The activities that can be marked free. */
+	distributed(): TimedActivity[] {
+		return this.timed().filter(
+			({ weekly }) => weekly.spread === 'distributed',
+		);
 	}
 
 	/**
-	 * Marks the day as off, which creates its note if it is missing, or removes
-	 * the mark, which never creates a note.
+	 * Marks a distributed activity as free on one of its weekdays, which creates
+	 * the note if it is missing, or removes the mark, which never creates one.
 	 */
-	setDayOff(day: Day, off: boolean): Promise<void> {
+	setFree(day: Day, activityId: string, free: boolean): Promise<void> {
 		return this.enqueue(async () => {
-			const file = off ? await this.noteFor(day) : await this.notes.find(day);
-			if (!file) {
-				return;
+			const activity = this.distributed().find(
+				({ id }) => id === activityId,
+			);
+			if (!activity) {
+				throw new TrackerError(
+					'Only an activity with a distributed weekly time can be marked free.',
+				);
 			}
-			await this.edit(file, (frontmatter) => {
-				if (off) {
-					frontmatter[DAY_OFF_KEY] = true;
-				} else {
-					delete frontmatter[DAY_OFF_KEY];
-				}
-			});
+			if (!hasShare(day, activity.weekly)) {
+				throw new TrackerError(
+					`${activity.name} has no share on a ${WEEKDAY_NAMES[weekdayOf(day) - 1]}.`,
+				);
+			}
+			await this.mark(day, [activityId], free);
 		});
+	}
+
+	/**
+	 * Marks or unmarks every distributed activity on each day of the period on
+	 * which it has a share. Returns how many days changed.
+	 */
+	setFreePeriod(from: Day, to: Day, free: boolean): Promise<number> {
+		return this.enqueue(async () => {
+			const days = daysBetween(from, to);
+			if (typeof days === 'string') {
+				throw new TrackerError(days);
+			}
+			const activities = this.distributed();
+			let changed = 0;
+			for (const day of days) {
+				const ids = activities
+					.filter(({ weekly }) => hasShare(day, weekly))
+					.map(({ id }) => id);
+				if (ids.length > 0 && (await this.mark(day, ids, free))) {
+					changed++;
+				}
+			}
+			return changed;
+		});
+	}
+
+	private timed(): TimedActivity[] {
+		return this.host
+			.activities()
+			.filter(
+				(activity): activity is TimedActivity =>
+					!activity.archived && activity.weekly !== undefined,
+			);
+	}
+
+	/** Adds or removes free marks. Returns whether the note changed. */
+	private async mark(
+		day: Day,
+		ids: readonly string[],
+		free: boolean,
+	): Promise<boolean> {
+		const file = free ? await this.noteFor(day) : await this.notes.find(day);
+		if (!file) {
+			return false;
+		}
+		const marked = idsOf((await this.frontmatter(file))?.[FREE_KEY]);
+		if (ids.every((id) => marked.includes(id) === free)) {
+			return false;
+		}
+		await this.edit(file, (frontmatter) => {
+			const value = frontmatter[FREE_KEY];
+			if (!isList(value)) {
+				throw new TrackerError(
+					`${file.path} was not changed: its ${FREE_KEY} property is not a list.`,
+				);
+			}
+			const others = ((value ?? []) as unknown[]).filter(
+				(item) => !ids.includes(item as string),
+			);
+			const list = free ? [...others, ...ids] : others;
+			if (list.length > 0) {
+				frontmatter[FREE_KEY] = list;
+			} else {
+				delete frontmatter[FREE_KEY];
+			}
+		});
+		return true;
 	}
 
 	/** The running entry, found through the stored day, without a search. */
@@ -462,25 +592,30 @@ export class Tracker {
 		if (!file) {
 			return undefined;
 		}
-		const text = await this.app.vault.read(file);
-		const block = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
-		let value: unknown;
-		try {
-			const frontmatter = block ? (parseYaml(block) as unknown) : null;
-			value = (frontmatter as Record<string, unknown> | null)?.[
-				ENTRIES_KEY
-			];
-		} catch {
-			throw new TrackerError(
-				`${file.path} was not changed: its frontmatter cannot be read.`,
-			);
-		}
+		const value = (await this.frontmatter(file))?.[ENTRIES_KEY];
 		if (value !== undefined && value !== null && !Array.isArray(value)) {
 			throw new TrackerError(
 				`${file.path} was not changed: its ${ENTRIES_KEY} property is not a list.`,
 			);
 		}
 		return parseEntries(value);
+	}
+
+	/** The properties as saved in the note. Throws if they cannot be parsed. */
+	private async frontmatter(
+		file: TFile,
+	): Promise<Record<string, unknown> | null> {
+		const text = await this.app.vault.read(file);
+		const block = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
+		try {
+			return block
+				? (parseYaml(block) as Record<string, unknown> | null)
+				: null;
+		} catch {
+			throw new TrackerError(
+				`${file.path} was not changed: its frontmatter cannot be read.`,
+			);
+		}
 	}
 
 	/** Changes the list item that still holds `original`. */
@@ -553,4 +688,15 @@ function startsSame(item: unknown, entry: Entry): boolean {
 function isSame(item: unknown, entry: Entry): boolean {
 	const parsed = parseEntry(item);
 	return parsed !== undefined && isSameEntry(parsed, entry);
+}
+
+/** Whether a property is a list, or absent. */
+function isList(value: unknown): boolean {
+	return value === undefined || value === null || Array.isArray(value);
+}
+
+function idsOf(value: unknown): string[] {
+	return Array.isArray(value)
+		? value.filter((item): item is string => typeof item === 'string')
+		: [];
 }

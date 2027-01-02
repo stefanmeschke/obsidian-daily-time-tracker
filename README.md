@@ -9,14 +9,17 @@ An [Obsidian](https://obsidian.md) plugin to track work time in the daily note. 
     - Select an activity to start it. Only one entry runs at a time, so starting another activity ends the running one. Select **Stop** to end it. An entry that would start and end in the same minute is discarded.
     - The panel shows today's entries and their total. Use the day picker to look at another day.
     - Add, change and delete the entries of the shown day. An end of 00:00 means the end of the day. The panel rejects an end before the start, an overlap with another entry (the running one included) and a running entry that starts in the future.
-- **Work balance:** the panel shows this week's finished time against its target and the balance of the current week and the 4 before it. It is a rough personal indicator, not an accounting record.
-    - Set the weekly hours and the working days in **Settings → Daily Time Tracker → Work balance**, by default 40 hours from Monday to Friday. The weekly hours are divided equally among the working days; other days have a target of 0. A change applies to past weeks too. Invalid input (negative or non-numeric hours, no working day) is not saved.
-    - Select **Mark as day off** in the panel for the shown day, for example a holiday or a sick day. Its target is 0, and time worked on it counts as overtime. **Unmark day off** removes the mark. Marking creates the daily note if it is missing.
-    - The balance is worked time minus target from Monday four weeks ago up to yesterday, so today does not change it. Days before the first day with an entry or a day-off mark do not count, so that the first weeks do not show a deficit. Unmarked days without entries count as missing time until they leave the period. If a note of the period cannot be read, the panel says so, because that day then counts as missing time. Older weeks, a running total, half days and public holidays are not covered.
+- **Weekly time:** give an activity a weekly time in **Settings → Daily Time Tracker** with the target icon in its row. It is a rough personal indicator, not an accounting record, and there is no overall target across activities.
+    - The kind is a **target** to reach or a **limit** not to exceed.
+    - The spread is **summed up per week**, or **distributed over weekdays**, which splits the hours into equal shares of the chosen days. Empty hours remove the weekly time. A change applies to past weeks too.
+    - The panel shows for each such activity the week of the shown day, for a distributed time also that day, and marks a limit as exceeded.
+    - A distributed activity can be marked free on one of its weekdays with **Mark free**. Its share of that day is dropped, not moved to other days. **Set free period** marks or unmarks all distributed activities for up to 366 days. Week-only times cannot be reduced.
+    - Targets have a balance of finished time minus target. A distributed one counts from Monday four weeks ago up to yesterday, a week-only one the last 4 completed weeks. Days or weeks before the first one with an entry or a free mark do not count. Limits have no balance. If a note of the period cannot be read, the panel says so.
 - **Commands:** run them from the command palette, bind hotkeys or add them to the mobile toolbar. They are always listed and show a notice when there is nothing to do.
     - **Daily Time Tracker: Start tracking** starts the only activity, or lets you pick one if there are several. Starting the running activity changes nothing. Starting another one ends the running entry, as in the panel.
     - **Daily Time Tracker: Stop tracking** ends the running entry.
-    - **Daily Time Tracker: Toggle day off** asks for a date, today at first, and marks that day as off or removes the mark. It handles one day per run.
+    - **Daily Time Tracker: Toggle free day** asks for a distributed activity and a date, today at first, and marks it free or removes the mark.
+    - **Daily Time Tracker: Set free period** marks or unmarks all distributed activities for a period.
 - **API:** scripts and other plugins can read tracked time and control tracking, for example to draw Mermaid diagrams in a daily or weekly note with Dataview. See [docs/api.md](docs/api.md).
 - **No background work:** the panel has no ticking timer. It only shows the start of the running entry and redraws when entries or activities change, or when you return to it on a new day.
 
@@ -40,7 +43,7 @@ time-entries:
 
 The plugin finds daily notes by the folder and date format of the core **Daily notes** plugin (its defaults if unset). If a note is missing when the plugin has to write to it, it creates the note, and its folders, from the configured template. The template can use `{{title}}`, `{{date}}` and `{{time}}`, each with an optional format such as `{{date:DD.MM.YYYY}}`. Templater syntax is not processed. Viewing a day without a note never creates one.
 
-A day off is stored as `day-off: true` in the day's daily note, next to the entries. It syncs with the note, and you can also set the checkbox in the Properties view.
+Free activities are stored as a list of activity ids in the `activities-off` property of the day's daily note, next to the entries. A `day-off` property of earlier versions is ignored.
 
 ## Development
 

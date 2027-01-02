@@ -231,3 +231,21 @@ export function validateEntry(
 	);
 	return overlaps ? 'The entry overlaps another entry.' : undefined;
 }
+
+/** The most days that one action reads or writes, as each day is one note. */
+export const MAX_RANGE_DAYS = 366;
+
+/** The days from `first` to `last`, both included, or why that is no range. */
+export function daysBetween(first: Day, last: Day): Day[] | string {
+	if (last < first) {
+		return 'The end date is before the start date.';
+	}
+	const days: Day[] = [];
+	for (let day = first; day <= last; day = addDays(day, 1)) {
+		if (days.length === MAX_RANGE_DAYS) {
+			return `The range is longer than ${MAX_RANGE_DAYS} days.`;
+		}
+		days.push(day);
+	}
+	return days;
+}

@@ -1,7 +1,7 @@
 import { Events, Plugin } from 'obsidian';
 import type { Activity } from './activities';
 import { createApi, type PluginApi } from './api';
-import { DEFAULT_TARGET, isValidTarget, type Target, type Weekday } from './balance';
+import { isValidWeeklyTime } from './balance';
 import { registerCommands } from './commands';
 import type { Day } from './entries';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
@@ -15,7 +15,7 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 	/** For scripts and other plugins, see docs/api.md. */
 	api!: PluginApi;
 	private settingTab?: SettingsTab;
-	/** Triggers `change` when the activities, the target or the running entry changed. */
+	/** Triggers `change` when the activities or the running entry changed. */
 	readonly changes = new Events();
 	/** How many saves have started, and how many are still writing. */
 	private saves = 0;
@@ -27,7 +27,6 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 			activities: () => this.settings.activities,
 			runningDay: () => this.settings.running?.date,
 			setRunningDay: (day) => this.saveRunningDay(day),
-			target: () => this.settings,
 		});
 		this.api = createApi(this);
 		this.settingTab = new SettingsTab(this.app, this);
@@ -64,15 +63,6 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 		await this.save({ ...this.settings, activities });
 	}
 
-	/** Saves the weekly hours and working days. Throws if they are not valid. */
-	async saveTarget(target: Target) {
-		if (!isValidTarget(target)) {
-			throw new Error('The target needs 0 to 168 weekly hours and a working day.');
-		}
-		const { weeklyHours, workingDays } = target;
-		await this.save({ ...this.settings, weeklyHours, workingDays });
-	}
-
 	private async saveRunningDay(day: Day | undefined) {
 		const { running: _, ...rest } = this.settings;
 		await this.save(day ? { ...rest, running: { date: day } } : rest);
@@ -95,17 +85,13 @@ export default class DailyTimeTrackerPlugin extends Plugin {
 	}
 
 	private useStored(stored: Partial<Settings> | null) {
-		const target = {
-			weeklyHours: stored?.weeklyHours as number,
-			workingDays: stored?.workingDays as Weekday[],
-		};
+		const settings = { ...DEFAULT_SETTINGS, ...stored };
 		this.settings = {
-			...DEFAULT_SETTINGS,
-			...stored,
+			...settings,
 			// a hand-edited or merged file must not break the panel
-			...(isValidTarget(target)
-				? target
-				: DEFAULT_TARGET),
+			activities: settings.activities.map(({ weekly, ...activity }) =>
+				isValidWeeklyTime(weekly) ? { ...activity, weekly } : activity,
+			),
 		};
 	}
 }

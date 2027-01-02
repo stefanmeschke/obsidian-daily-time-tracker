@@ -40,17 +40,25 @@ The plugin SHALL provide a "Stop tracking" command that stops the running entry 
 - **WHEN** nothing is running and the user runs the command
 - **THEN** no note changes and the user is told nothing is running
 
-### Requirement: Toggle day off command
-The plugin SHALL provide a "Toggle day off" command that asks for a date, preselecting today. On confirmation it SHALL mark that day as off, or unmark it if marked, and say which happened.
+### Requirement: Toggle free day command
+The plugin SHALL provide a "Toggle free day" command that asks for a distributed activity and a date, preselecting today. On confirmation it SHALL mark the activity free on that day, or unmark it if marked, and say which happened. A date outside the activity's selected weekdays SHALL be rejected with the reason.
 
 #### Scenario: Mark today
-- **WHEN** the user runs the command and confirms the preselected date
-- **THEN** today is marked as off
+- **WHEN** the user picks "Work" and confirms the preselected date
+- **THEN** "Work" is marked free today
 
-#### Scenario: Another date
-- **WHEN** the user picks a date that is marked as off and confirms
-- **THEN** that day is no longer marked
+#### Scenario: Unmark
+- **WHEN** the user picks "Work" and a date on which it is marked free
+- **THEN** the mark is removed
+
+#### Scenario: Unselected weekday
+- **WHEN** the user picks a weekday on which "Work" has no share
+- **THEN** no note changes and the reason is shown
 
 #### Scenario: Cancel
 - **WHEN** the user closes the dialog
 - **THEN** no note changes
+
+#### Scenario: No distributed activity
+- **WHEN** no activity is distributed and the user runs the command
+- **THEN** the user is told so

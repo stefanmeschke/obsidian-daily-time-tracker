@@ -1,6 +1,6 @@
 import { ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
 import { activeActivities } from '../activities';
-import { BALANCE_WEEKS, formatBalance } from '../balance';
+import { BALANCE_WEEKS, formatBalance, isExceeded } from '../balance';
 import {
 	type Day,
 	type Entry,
@@ -12,8 +12,9 @@ import {
 	totalDuration,
 } from '../entries';
 import type DailyTimeTrackerPlugin from '../main';
-import { messageOf, type WorkBalance } from '../tracker';
+import { type ActivityFigures, messageOf, type WeeklyFigures } from '../tracker';
 import { EntryModal } from './entry-modal';
+import { openFreePeriod } from './free-period-modal';
 
 export const PANEL_VIEW_TYPE = 'daily-time-tracker-panel';
 
@@ -84,7 +85,7 @@ export class PanelView extends ItemView {
 		await this.redraw();
 	}
 
-	/** Redraws when the day changed: the new date if the panel follows today, the week and balance in any case. */
+	/** Redraws when the day changed: the new date if the panel follows today, the week figures and balances in any case. */
 	private checkNewDay() {
 		if (this.drawnToday !== dayOf(Date.now())) {
 			void this.redraw();
@@ -101,12 +102,12 @@ export class PanelView extends ItemView {
 		const drawNumber = ++this.drawCount;
 		const today = dayOf(Date.now());
 		const day = this.pickedDay ?? today;
-		const [dayEntries, running, dayPath, workBalance] =
+		const [dayEntries, running, dayPath, weekly] =
 			await Promise.all([
 				tracker.readDay(day),
 				tracker.readRunning(),
 				tracker.notePath(day),
-				tracker.readWorkBalance(today),
+				tracker.readWeekly(day, today),
 			]);
 		const runningPath = running && (await tracker.notePath(running.day));
 		if (drawNumber !== this.drawCount) {
@@ -116,7 +117,7 @@ export class PanelView extends ItemView {
 		this.drawnToday = today;
 		this.shownPaths = new Set([
 			dayPath,
-			...workBalance.paths,
+			...weekly.paths,
 			...(runningPath ? [runningPath] : []),
 		]);
 		const names = new Map(
@@ -168,42 +169,71 @@ export class PanelView extends ItemView {
 
 		this.drawDayPicker(day, today);
 		this.drawEntries(day, dayEntries.entries, nameOf);
-		this.drawDayOff(day, dayEntries.dayOff);
-		this.drawBalance(workBalance);
+		this.drawWeekly(day, weekly);
 	}
 
-	private drawDayOff(day: Day, off: boolean) {
-		const dayOffEl = this.contentEl.createDiv({
-			cls: 'daily-time-tracker-day-off',
-		});
-		if (off) {
-			dayOffEl.createSpan({ text: 'Day off' });
+	private drawWeekly(day: Day, { activities, unreadableDays }: WeeklyFigures) {
+		for (const figures of activities) {
+			this.drawActivity(day, figures);
 		}
-		dayOffEl
-			.createEl('button', { text: off ? 'Unmark day off' : 'Mark as day off' })
-			.addEventListener(
-				'click',
-				() => void this.run(() => this.plugin.tracker.setDayOff(day, !off)),
-			);
-	}
-
-	private drawBalance({ week, balance, unreadableDays }: WorkBalance) {
-		const balanceEl = this.contentEl.createDiv({
-			cls: 'daily-time-tracker-balance',
-		});
-		balanceEl.createDiv({
-			text: `This week: ${formatDuration(week.worked)} of ${formatDuration(week.target)}`,
-			cls: 'daily-time-tracker-week',
-		});
-		balanceEl.createDiv({
-			text: `Balance of ${BALANCE_WEEKS} weeks: ${formatBalance(balance)}`,
-			cls: 'daily-time-tracker-balance-value',
-		});
+		if (activities.some((figures) => figures.day)) {
+			this.contentEl
+				.createEl('button', { text: 'Set free period' })
+				.addEventListener('click', () => openFreePeriod(this.plugin, day));
+		}
 		if (unreadableDays > 0) {
-			balanceEl.createDiv({
+			this.contentEl.createDiv({
 				text: `${unreadableDays} ${unreadableDays === 1 ? 'note' : 'notes'} in this period cannot be read, so the balance may be wrong.`,
 				cls: 'daily-time-tracker-balance-warning',
 			});
+		}
+	}
+
+	private drawActivity(
+		day: Day,
+		{ activity, week, day: today, balance }: ActivityFigures,
+	) {
+		const { id, name, weekly } = activity;
+		const el = this.contentEl.createDiv({
+			cls: 'daily-time-tracker-activity',
+		});
+		el.createDiv({ text: name, cls: 'daily-time-tracker-activity-name' });
+
+		const line = (cls: string, label: string, worked: number, of: number) => {
+			const exceeded = weekly.kind === 'limit' && isExceeded(worked, of);
+			const text = `${label}: ${formatDuration(worked)} of ${formatDuration(of)}`;
+			const lineEl = el.createDiv({
+				text: exceeded ? `${text}, exceeded` : text,
+				cls: cls,
+			});
+			lineEl.toggleClass('daily-time-tracker-exceeded', exceeded);
+		};
+		line('daily-time-tracker-week', 'Week', week.worked, week.target);
+		if (today) {
+			line('daily-time-tracker-share', 'Day', today.worked, today.share);
+		}
+		if (balance !== undefined) {
+			const weeks =
+				weekly.spread === 'week'
+					? `the last ${BALANCE_WEEKS - 1} weeks`
+					: `${BALANCE_WEEKS} weeks`;
+			el.createDiv({
+				text: `Balance of ${weeks}: ${formatBalance(balance)}`,
+				cls: 'daily-time-tracker-balance-value',
+			});
+		}
+		if (today?.selected) {
+			const { free } = today;
+			if (free) {
+				el.createSpan({ text: 'Free', cls: 'daily-time-tracker-free' });
+			}
+			el.createEl('button', {
+				text: free ? 'Unmark free' : 'Mark free',
+			}).addEventListener(
+				'click',
+				() =>
+					void this.run(() => this.plugin.tracker.setFree(day, id, !free)),
+			);
 		}
 	}
 
