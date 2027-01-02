@@ -168,7 +168,7 @@ describe('find and create daily notes', () => {
 
 		const day = await readDay(march4);
 
-		expect(day).toEqual({ hasNote: false, entries: [], unreadable: 0 });
+		expect(day).toEqual({ hasNote: false, entries: [], unreadable: 0, free: [] });
 		expect(await vaultFiles()).toEqual([]);
 	});
 });
