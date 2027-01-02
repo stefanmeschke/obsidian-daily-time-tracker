@@ -1,4 +1,10 @@
-import { App, PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
+import {
+	App,
+	Notice,
+	PluginSettingTab,
+	type Setting,
+	type SettingDefinitionItem,
+} from 'obsidian';
 import {
 	type Activity,
 	activeActivities,
@@ -8,7 +14,10 @@ import {
 } from '../activities';
 import type { WeeklyTime } from '../balance';
 import type DailyTimeTrackerPlugin from '../main';
+import { type Migration, migrationsOf } from '../migrations';
+import { messageOf } from '../tracker';
 import { ActivityNameModal } from './activity-name-modal';
+import { MigrationModal } from './migration-modal';
 import { WeeklyTimeModal } from './weekly-time-modal';
 
 const SHORT_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -49,7 +58,8 @@ export class SettingsTab extends PluginSettingTab {
 	}
 
 	private snapshot() {
-		return JSON.stringify(this.plugin.settings.activities);
+		const { activities, migrations } = this.plugin.settings;
+		return JSON.stringify({ activities, migrations });
 	}
 
 	private remember() {
@@ -95,7 +105,41 @@ export class SettingsTab extends PluginSettingTab {
 					},
 				})),
 			},
+			{
+				type: 'group',
+				heading: 'Migrations',
+				items: migrationsOf(this.plugin).map((migration) => ({
+					name: migration.name,
+					render: (setting: Setting) =>
+						this.renderMigration(setting, migration),
+				})),
+			},
 		];
+	}
+
+	private renderMigration(setting: Setting, migration: Migration) {
+		const applied = this.plugin.settings.migrations?.[migration.id];
+		setting.setDesc(
+			`${migration.description} ${applied ? `Applied on ${applied}.` : 'Pending.'}`,
+		);
+		if (!applied) {
+			setting.addButton((button) =>
+				button
+					.setButtonText('Dry run')
+					.onClick(() => void this.dryRun(migration)),
+			);
+		}
+	}
+
+	private async dryRun(migration: Migration) {
+		try {
+			const changes = await migration.plan();
+			new MigrationModal(this.plugin, migration, changes, () =>
+				this.update(),
+			).open();
+		} catch (error) {
+			new Notice(messageOf(error));
+		}
 	}
 
 	private editWeekly({ id, name, weekly }: Activity) {

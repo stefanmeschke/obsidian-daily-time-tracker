@@ -30,6 +30,14 @@ export async function resetPlugin() {
 					'.modal:has(.daily-time-tracker-error) .modal-header-button',
 				)
 				?.click();
+			// dry run dialogs, which may be stacked on the settings
+			for (
+				let tries = 0;
+				tries < 5 && document.querySelector('.daily-time-tracker-migration');
+				tries++
+			) {
+				await lib.pressKey({ key: 'Escape' });
+			}
 			(app as unknown as InternalApp).setting.close();
 			app.workspace.detachLeavesOfType('daily-time-tracker-panel');
 		},
